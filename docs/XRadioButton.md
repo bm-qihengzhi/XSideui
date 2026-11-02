@@ -26,10 +26,13 @@ from xsideui import XRadioButton
 
 | 尺寸 | 枚举值 | 字符串值 | 高度 | 圆圈半径 | 字号 |
 |------|--------|----------|------|-----------|------|
-| 大尺寸 | XSize.LARGE | "large" | 36px | 9px | 14px |
-| 默认尺寸 | XSize.DEFAULT | "default" | 32px | 8px | 13px |
-| 小尺寸 | XSize.SMALL | "small" | 24px | 7px | 12px |
-| 迷你尺寸 | XSize.MINI | "mini" | 20px | 6px | 11px |
+| 大尺寸 | XSize.LARGE | "large" | 40px | 12px | 15px |
+| 默认尺寸 | XSize.DEFAULT | "default" | 32px | 10px | 14px |
+| 小尺寸 | XSize.SMALL | "small" | 24px | 8px | 12px |
+| 迷你尺寸 | XSize.MINI | "mini" | 22px | 7px | 11px |
+
+> 圆圈外径 = 半径 × 2，与同尺寸 CheckBox 方框、Switch 轨道高度保持一致。
+> 边框宽度与同尺寸 CheckBox 一致：large/default 2px，small/mini 1.5px。
 
 ## 方法
 

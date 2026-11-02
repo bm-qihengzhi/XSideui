@@ -4,6 +4,8 @@ from typing import Union, Dict
 from ..utils.qt_compat import (
     QWidget, Qt, QPoint, QVBoxLayout, QApplication, QTimer, QCursor, QEvent, QGraphicsDropShadowEffect, QColor
 )
+from ..utils.border import XBorderOverlay, theme_radius
+from ..theme import theme_manager
 from .label import XLabel
 
 
@@ -73,6 +75,11 @@ class XPopover(QWidget):
 
         self.container = QWidget(self)
         self.container.setObjectName("popover-container")
+        self._border_overlay = XBorderOverlay(
+            self.container,
+            radius=theme_radius("m"),
+            color=lambda: theme_manager.colors.border,
+        )
 
         container_layout = QVBoxLayout(self.container)
         container_layout.setContentsMargins(12, 8, 12, 8)

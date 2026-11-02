@@ -11,6 +11,7 @@ class XArrowButton(QPushButton):
         super().__init__(parent)
         self.icon_name = icon_name
         self._hovered = False
+        self._last_icon_size = 0
         self.setCursor(Qt.PointingHandCursor)
         self.setAutoRepeat(True)
         self.setAutoRepeatDelay(300)
@@ -35,10 +36,14 @@ class XArrowButton(QPushButton):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.Antialiasing)
         color = self._get_color()
-        icon_size = max(8, self.height() - 6)
+
+        # 如果按钮按下去(isDown)，增加 1px 偏移增加交互感
+        offset = 1 if self.isDown() else 0
+        rect = self.rect().adjusted(2, 2 + offset, -2, -2 + offset)
+
+        # 图标逻辑尺寸必须与绘制矩形一致，否则 QIcon 会缩放导致模糊
+        icon_size = max(1, min(rect.width(), rect.height()))
+        self._last_icon_size = icon_size
         qicon = XIcon.get(name=self.icon_name, color=color, size=icon_size).icon()
         if qicon:
-            # 如果按钮按下去(isDown)，增加 1px 偏移增加交互感
-            offset = 1 if self.isDown() else 0
-            rect = self.rect().adjusted(2, 2 + offset, -2, -2 + offset)
             qicon.paint(painter, rect, Qt.AlignCenter)

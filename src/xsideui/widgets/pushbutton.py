@@ -7,6 +7,7 @@ from typing import List, Dict, Union, Optional
 
 
 from ..utils.qt_compat import QPushButton, QVBoxLayout, QWidget, QHBoxLayout, QIcon, Qt, Signal, QPoint, QSize, QTimer, QEvent
+from ..utils.border import XBorderOverlay, theme_radius, alpha_color, SIZE_RADIUS_KEY
 from .menu import XMenu
 from ..icon import IconName, XIcon
 from ..icon.xicon_engine import XIconEngine
@@ -76,6 +77,52 @@ class XPushButton(QPushButton):
 
         # 初始翻译
         self.retranslateUi()
+        self._border_overlay = XBorderOverlay(
+            self,
+            radius=self._border_radii,
+            color=self._border_color,
+        )
+
+    def _border_radii(self):
+        base = theme_radius(SIZE_RADIUS_KEY.get(self._size, "m"))
+        tl = tr = br = bl = base
+        position = self.property("position")
+        vertical = str(self.property("group-vertical")).lower() == "true"
+        if position == "first":
+            tr = br = 0
+            if vertical:
+                bl = 0
+        elif position == "last":
+            tl = bl = 0
+            if vertical:
+                tr = 0
+        elif position == "middle":
+            tl = tr = br = bl = 0
+        return (tl, tr, br, bl)
+
+    def _border_color(self):
+        variant = self._variant or "solid"
+        if variant in ("text", "link"):
+            return None
+
+        color_key = self._color if self._color in (
+            "primary", "success", "warning", "danger", "tertiary", "secondary"
+        ) else "primary"
+        base = getattr(theme_manager.colors, color_key, theme_manager.colors.primary)
+
+        if not self.isEnabled():
+            if variant == "solid":
+                return None
+            return alpha_color(base, 0.3)
+
+        active = self.underMouse() or self.isDown()
+        if variant == "solid":
+            return alpha_color(base, 0.8) if active else base
+        if variant == "outlined":
+            return base
+        if variant == "filled":
+            return alpha_color(base, 0.3) if active else alpha_color(base, 0.1)
+        return base
 
 
     def _get_icon_size(self) -> int:

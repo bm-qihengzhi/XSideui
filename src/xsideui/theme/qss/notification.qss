@@ -4,12 +4,14 @@ QWidget#xnotification {
 
 QWidget#notification-container {
     background: {bg_2};
-    border: 1px solid {border};
+    border: 1px solid transparent;
     border-radius: {radius_m};
 }
 
-QLabel#notification-icon {
+QPushButton#notification-icon {
     background: transparent;
+    border: none;
+    padding: 0px;
 }
 
 

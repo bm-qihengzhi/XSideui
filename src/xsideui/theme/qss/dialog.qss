@@ -7,7 +7,7 @@ QWidget#xdialog {
 QFrame#shadow-frame {
     background-color: {bg_0};
     border-radius: {radius_l};
-    border: 1px solid {border};
+    border: 1px solid transparent;
 }
 
 

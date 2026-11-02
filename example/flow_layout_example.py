@@ -2,42 +2,11 @@
 XFlowLayout 组件使用示例
 展示流式布局组件如何自动排列子组件
 """
-
 import sys
 try:
     from PySide2.QtWidgets import QApplication, QVBoxLayout, QWidget
 except ImportError:
     from PySide6.QtWidgets import QApplication, QVBoxLayout, QWidget
-
-from src.xsideui import XWidget, XLabel, XDivider, XFlowLayout
-
-
-# class XFlowLayoutDemo(XWidget):
-#     def __init__(self, parent=None):
-#         super(XFlowLayoutDemo, self).__init__(parent)
-#         self._init_ui()
-#
-#     def _init_ui(self):
-#         self.set_title('XFlowLayout Demo')
-#         self.resize(600, 800)
-#         content_widget = QWidget()
-#         self.addWidget(content_widget)
-#         flow_layout1 = XFlowLayout(content_widget,spacing=20)
-#         flow_layout1.setContentsMargins(20,20,20,20)
-#         for i in range(99):
-#             label = XLabel(f"标签 {i + 1}", style=XLabel.Style.BODY)
-#             flow_layout1.addWidget(label)
-#
-#
-# if __name__ == "__main__":
-#     app = QApplication(sys.argv)
-#     demo = XFlowLayoutDemo()
-#     demo.show()
-#     sys.exit(app.exec_())
-
-
-import sys
-from PySide2.QtWidgets import QApplication, QWidget, QVBoxLayout
 from xsideui import XWidget, XLabel, XScrollArea, XFlowLayout
 
 

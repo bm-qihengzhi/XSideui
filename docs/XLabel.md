@@ -27,12 +27,12 @@ label = XLabel("Text").set_color("#FF0000").set_font_size(18).set_underline(True
 |------|------|------|---------|
 | H1 | 20px | 700 | 页面主标题 |
 | H2 | 18px | 600 | 区块标题 |
-| H3 | 16px | 550 | 子标题 |
-| H4 | 14px | 500 | 强调正文 |
+| H3 | 16px | 600 | 子标题 |
+| H4 | 14px | 600 | 强调正文 |
 | BODY | 14px | 400 | 常规正文（默认） |
-| CAPTION | 13px | 400 | 说明文字 |
-| SECONDARY | 12px | 300 | 次要文字 |
-| DISABLED | 12px | 300 | 禁用状态 |
+| CAPTION | 12px | 400 | 说明文字 |
+| SECONDARY | 10px | 300 | 次要文字 |
+| DISABLED | 10px | 300 | 禁用状态 |
 
 ## 构造函数
 

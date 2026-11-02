@@ -1,9 +1,9 @@
 from typing import Union, Optional, List
-from ..utils.qt_compat import QPixmap, QIcon
+from ..utils.qt_compat import QPixmap, QIcon, QGuiApplication
 from .icon_name import IconName
 from .xicon_engine import XIconEngine
-from .xicon_theme import XIconThemeAdapter
 from .xicon_theme import xicon_theme_adapter
+from ..theme import theme_manager
 from ..xenum import XColor, XSize
 
 
@@ -74,8 +74,7 @@ class XIcon:
         self._size = self._default_size
 
         self._theme_aware = theme_aware
-        if self._theme_aware and XIconThemeAdapter._instance is not None:
-            XIconThemeAdapter._instance.theme_changed.connect(self._on_theme_changed)
+        self._theme_revision = theme_manager.theme_revision
         self._color = self._resolve_color(color)
         self._raw_color = color  # 新增：记录原始颜色（如 XColor.SUCCESS）
         self._rotation = rotation
@@ -167,17 +166,23 @@ class XIcon:
         
         return int(size)
 
+    def _ensure_theme_current(self):
+        if not self._theme_aware:
+            return
+        revision = theme_manager.theme_revision
+        if self._theme_revision == revision:
+            return
+        self._theme_revision = revision
+        self._color = self._resolve_color(self._raw_color)
+        self._qicon = None
+
     def _on_theme_changed(self, theme: str):
         """主题切换回调
         
         Args:
             theme: 新的主题标识符
         """
-        if hasattr(self, '_raw_color'):
-            self._color = self._resolve_color(self._raw_color)
-        else:
-            # 如果你没有保存 raw_color，建议在 __init__ 里存一份
-            pass
+        self._theme_revision = -1
         self._qicon = None
 
     def icon(self, dpr_values: List[float] = None) -> Optional[QIcon]:
@@ -194,6 +199,7 @@ class XIcon:
         if not self._name:
             return None
 
+        self._ensure_theme_current()
         if self._qicon is None:
             self._qicon = XIconEngine.create_multisize_icon(
                 self._name,
@@ -204,11 +210,11 @@ class XIcon:
 
         return self._qicon
 
-    def pixmap(self, dpr: float = 1.0) -> Optional[QPixmap]:
+    def pixmap(self, dpr: float = None) -> Optional[QPixmap]:
         """转换为指定DPR的QPixmap
         
         Args:
-            dpr: 设备像素比（Device Pixel Ratio）
+            dpr: 设备像素比（Device Pixel Ratio），未指定时使用当前主屏 DPR
             
         Returns:
             指定DPR的QPixmap
@@ -216,6 +222,11 @@ class XIcon:
         if not self._name:
             return None
 
+        if dpr is None:
+            screen = QGuiApplication.primaryScreen()
+            dpr = screen.devicePixelRatio() if screen is not None else 1.0
+
+        self._ensure_theme_current()
         return XIconEngine.create_pixmap(
             self._name,
             self._size,
@@ -242,6 +253,8 @@ class XIcon:
 
     def set_color(self, color: Union[str, XColor]):
         """设置图标颜色"""
+        self._raw_color = color
+        self._theme_revision = theme_manager.theme_revision
         resolved_color = self._resolve_color(color)
         if self._color != resolved_color:
             self._color = resolved_color
@@ -251,26 +264,8 @@ class XIcon:
         """设置是否启用主题感知"""
         if self._theme_aware == enabled:
             return
-
-        adapter = XIconThemeAdapter._instance
-        if adapter is None:
-            self._theme_aware = enabled
-            return
-
         self._theme_aware = enabled
-
-        if enabled:
-            try:
-                adapter.theme_changed.disconnect(self._on_theme_changed)
-            except (TypeError, RuntimeError):
-                pass
-            adapter.theme_changed.connect(self._on_theme_changed)
-        else:
-            try:
-                adapter.theme_changed.disconnect(self._on_theme_changed)
-            except (TypeError, RuntimeError):
-                pass
-
+        self._theme_revision = -1
         self._qicon = None
 
     def set_rotation(self, rotation: float):
@@ -296,7 +291,9 @@ class XIcon:
         self._name = None
         self._size = self._default_size
         self._color = self._default_color
+        self._raw_color = self._default_color
         self._theme_aware = True
+        self._theme_revision = -1
         self._rotation = 0
         self._flip_h = False
         self._flip_v = False
@@ -312,6 +309,7 @@ class XIcon:
 
     def color(self) -> Optional[str]:
         """获取图标颜色"""
+        self._ensure_theme_current()
         return self._color
 
     def is_theme_aware(self) -> bool:
@@ -339,6 +337,7 @@ class XIcon:
         if not self._name:
             return b""
 
+        self._ensure_theme_current()
         resolved_color = self._resolve_color(color) if color is not None else self._color
         resolved_color = resolved_color or "#000000"
 

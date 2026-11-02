@@ -31,6 +31,9 @@ if QT_VERSION == 6:
 else:
     from PySide2.QtCore import QEvent
 
+# Qt6 将 Qt.ImMicroFocus 重命名为 Qt.ImCursorRectangle
+IM_CURSOR_RECTANGLE = getattr(Qt, "ImCursorRectangle", getattr(Qt, "ImMicroFocus", None))
+
 
 def safe_translate(context: str, text: str) -> str:
     """跨版本兼容的翻译函数"""
@@ -103,7 +106,36 @@ def set_selection_rect_visible(widget, visible: bool):
         widget.setSelectionRectVisible(visible)
     # PySide2 不支持此方法，静默忽略
 
+
+def get_font_families():
+    """跨版本获取系统可用字体族列表
+
+    PySide2 通过实例调用 ``families()``，PySide6 只提供静态方法。
+    """
+    try:
+        return QFontDatabase().families()
+    except TypeError:
+        return QFontDatabase.families()
+
+
+def get_translations_path():
+    """跨版本获取 Qt 内置翻译目录，失败时返回 None"""
+    try:
+        location = getattr(QLibraryInfo, "TranslationsPath", None)
+        if location is None:
+            location = QLibraryInfo.LibraryPath.TranslationsPath
+        path_fn = getattr(QLibraryInfo, "path", None) or getattr(QLibraryInfo, "location", None)
+        if path_fn is None:
+            return None
+        return path_fn(location)
+    except Exception:
+        return None
+
+
 # 获取所有导入的名称
 _locals = locals()
 __all__ = [name for name in _locals if not name.startswith('_')]
-__all__.extend(['QT_VERSION', 'QT_MODULE', 'get_qt_module', 'set_font_families', 'set_font_weight', 'exec_app'])
+__all__.extend([
+    'QT_VERSION', 'QT_MODULE', 'get_qt_module', 'set_font_families', 'set_font_weight',
+    'exec_app', 'get_font_families', 'get_translations_path', 'IM_CURSOR_RECTANGLE',
+])

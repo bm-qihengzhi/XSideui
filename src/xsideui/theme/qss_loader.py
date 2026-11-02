@@ -24,7 +24,7 @@ _QSS_FILES = (
     'navbar.qss', 'navtree.qss', 'notification.qss', 'pagination.qss',
     'popover.qss', 'progressbar.qss', 'pushbutton.qss', 'qdateedit.qss',
     'qdatetimeedit.qss', 'qtimeedit.qss', 'radio.qss', 'scrollarea.qss',
-    'spinbox.qss', 'tablewidget.qss', 'tabwidget.qss', 'text_edit.qss',
+    'scrollbar.qss', 'spinbox.qss', 'tablewidget.qss', 'tabwidget.qss', 'text_edit.qss',
     'title_bar.qss', 'upload.qss', 'widget.qss',
 )
 
@@ -149,27 +149,34 @@ class QSSLoader:
         
         variables.update({
             "primary_alpha_1": _color_with_alpha(theme_config.colors.primary, 0.1),
+            "primary_alpha_2": _color_with_alpha(theme_config.colors.primary, 0.2),
             "primary_alpha_3": _color_with_alpha(theme_config.colors.primary, 0.3),
             "primary_alpha_5": _color_with_alpha(theme_config.colors.primary, 0.5),
             "primary_alpha_8": _color_with_alpha(theme_config.colors.primary, 0.8),
             "primary_alpha_10": _color_with_alpha(theme_config.colors.primary, 0.1),
+            "primary_fill_3": _color_with_alpha(theme_config.colors.primary, 0.3),
             "success_alpha_1": _color_with_alpha(theme_config.colors.success, 0.1),
+            "success_alpha_2": _color_with_alpha(theme_config.colors.success, 0.2),
             "success_alpha_3": _color_with_alpha(theme_config.colors.success, 0.3),
             "success_alpha_5": _color_with_alpha(theme_config.colors.success, 0.5),
             "success_alpha_8": _color_with_alpha(theme_config.colors.success, 0.8),
             "warning_alpha_1": _color_with_alpha(theme_config.colors.warning, 0.1),
+            "warning_alpha_2": _color_with_alpha(theme_config.colors.warning, 0.2),
             "warning_alpha_3": _color_with_alpha(theme_config.colors.warning, 0.3),
             "warning_alpha_5": _color_with_alpha(theme_config.colors.warning, 0.5),
             "warning_alpha_8": _color_with_alpha(theme_config.colors.warning, 0.8),
             "danger_alpha_1": _color_with_alpha(theme_config.colors.danger, 0.1),
+            "danger_alpha_2": _color_with_alpha(theme_config.colors.danger, 0.2),
             "danger_alpha_3": _color_with_alpha(theme_config.colors.danger, 0.3),
             "danger_alpha_5": _color_with_alpha(theme_config.colors.danger, 0.5),
             "danger_alpha_8": _color_with_alpha(theme_config.colors.danger, 0.8),
             "tertiary_alpha_1": _color_with_alpha(theme_config.colors.tertiary, 0.1),
+            "tertiary_alpha_2": _color_with_alpha(theme_config.colors.tertiary, 0.2),
             "tertiary_alpha_3": _color_with_alpha(theme_config.colors.tertiary, 0.3),
             "tertiary_alpha_5": _color_with_alpha(theme_config.colors.tertiary, 0.5),
             "tertiary_alpha_8": _color_with_alpha(theme_config.colors.tertiary, 0.8),
             "secondary_alpha_1": _color_with_alpha(theme_config.colors.secondary, 0.1),
+            "secondary_alpha_2": _color_with_alpha(theme_config.colors.secondary, 0.2),
             "secondary_alpha_3": _color_with_alpha(theme_config.colors.secondary, 0.3),
             "secondary_alpha_5": _color_with_alpha(theme_config.colors.secondary, 0.5),
             "secondary_alpha_8": _color_with_alpha(theme_config.colors.secondary, 0.8),
@@ -183,7 +190,9 @@ class QSSLoader:
             "text_1_alpha_2": _color_with_alpha(theme_config.colors.text_1, 0.2),
             "text_1_alpha_3": _color_with_alpha(theme_config.colors.text_1, 0.3),
             "text_1_alpha_8": _color_with_alpha(theme_config.colors.text_1, 0.8),
-
+            "bg_3": _color_with_alpha(theme_config.colors.fill, 0.6),
+            "transparent": "transparent",
+            "weight_medium": "500",
         })
 
         # 添加字体变量
@@ -214,8 +223,19 @@ class QSSLoader:
         if theme_config.shadow:
             variables.update({f"shadow_{k}": v for k, v in theme_config.shadow.items()})
         
-        # 检查缓存
-        cache_key = f"theme:{theme_config.colors.primary}"
+        # 检查缓存（使用完整主题配置生成键，避免主色相同但其他颜色不同的主题串缓存）
+        cache_source = repr((
+            theme_config.name,
+            vars(theme_config.colors),
+            theme_config.fonts,
+            theme_config.spacing,
+            theme_config.height,
+            theme_config.border_radius,
+            theme_config.border_width,
+            theme_config.opacity,
+            theme_config.shadow,
+        ))
+        cache_key = f"theme:{theme_config.name}:{hash(cache_source)}"
         if cache_key in self._cache:
             return self._cache[cache_key]
         
@@ -223,9 +243,9 @@ class QSSLoader:
         qss_parts = []
 
         if self._qss_dir:
-            qss_files = [f for f in os.listdir(self._qss_dir) if f.endswith('.qss')]
+            qss_files = sorted(f for f in os.listdir(self._qss_dir) if f.endswith('.qss'))
         else:
-            qss_files = _list_qss_files(f"{_RESOURCES_PKG}.qss")
+            qss_files = sorted(_list_qss_files(f"{_RESOURCES_PKG}.qss"))
 
         # 检查 base.qss
         if 'base.qss' in qss_files:
@@ -264,13 +284,14 @@ class QSSLoader:
         """清除缓存"""
         self._cache.clear()
     
-    def invalidate_theme(self, theme_primary: str):
-        """使指定主题的缓存失效
-        
+    def invalidate_theme(self, theme_name: str = None):
+        """使主题样式缓存失效
+
         Args:
-            theme_primary: 主题主色
+            theme_name: 主题名称；为 None 时清除所有主题缓存
         """
-        keys_to_remove = [k for k in self._cache.keys() if k.startswith(f"theme:{theme_primary}")]
+        prefix = f"theme:{theme_name}:" if theme_name else "theme:"
+        keys_to_remove = [k for k in self._cache.keys() if k.startswith(prefix)]
         for key in keys_to_remove:
             del self._cache[key]
 

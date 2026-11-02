@@ -7,7 +7,7 @@ import sys
 try:
     from PySide2.QtWidgets import QApplication, QVBoxLayout, QPushButton, QScrollArea, QWidget
 except ImportError:
-    from PySide6.QtWidgets import QApplication, QVBoxLayout, QPushButton, QScrollArea
+    from PySide6.QtWidgets import QApplication, QVBoxLayout, QPushButton, QScrollArea, QWidget
 
 from src.xsideui import XWidget, XLabel, XDivider, XTextEdit, theme_manager, XPushButton
 

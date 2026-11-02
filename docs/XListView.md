@@ -4,7 +4,7 @@
 
 ## 示例
 
-![XListView示例](./images/XListView.png "XListView示例")
+> 截图待补充。
 
 ## 导入
 

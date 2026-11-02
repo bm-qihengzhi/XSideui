@@ -1,5 +1,7 @@
 from typing import Callable, Optional, Union
 from ..utils.qt_compat import (QMenu, QAction, QWidget, QApplication, QIcon, QCursor, Qt, QPoint, QEvent)
+from ..utils.border import XBorderOverlay, theme_radius
+from ..theme import theme_manager
 from ..i18n import XI18N
 
 
@@ -26,6 +28,11 @@ class XMenu(QMenu):
         self.setContentsMargins(0, 0, 0, 0)
 
         self._action_keys = []  # 存储菜单项的翻译键
+        self._border_overlay = XBorderOverlay(
+            self,
+            radius=theme_radius("m"),
+            color=lambda: theme_manager.colors.border,
+        )
 
 
     def add_action(

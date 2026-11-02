@@ -1,7 +1,7 @@
 QPlainTextEdit#xcodeblock {
     background-color: {bg_2};
     color: {text_1};
-    border: 1px solid {border};
+    border: 1px solid transparent;
     border-radius: {radius_m};
     padding: {spacing_m};
     font-family: {font_family};
@@ -12,17 +12,17 @@ QPlainTextEdit#xcodeblock {
 
 
 QPlainTextEdit#xcodeblock:hover {
-    border-color: {text_2};
+    border-color: transparent;
 }
 
 QPlainTextEdit#xcodeblock:focus {
-    border-color: {primary};
+    border-color: transparent;
 }
 
 QPlainTextEdit#xcodeblock:disabled {
     background-color: {primary_fill_3};
     color: {text_3};
-    border-color: {border};
+    border-color: transparent;
 }
 
 QPlainTextEdit#xcodeblock QScrollBar:vertical {

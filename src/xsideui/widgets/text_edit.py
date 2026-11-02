@@ -1,4 +1,5 @@
 from ..utils.qt_compat import Qt, QTextEdit
+from ..utils.border import install_input_border
 
 
 class XTextEdit(QTextEdit):
@@ -38,6 +39,7 @@ class XTextEdit(QTextEdit):
             self.setReadOnly(True)
 
         self.textChanged.connect(self._on_text_changed)
+        self._border_overlay = install_input_border(self)
 
     def _on_text_changed(self):
         """文本变化时限制长度"""

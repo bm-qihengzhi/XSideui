@@ -26,6 +26,7 @@ class XProgressBarCache:
     """线性进度条全局缓存管理器（LRU 缓存）"""
 
     _cache = OrderedDict()
+    _theme_revision = -1
 
     @classmethod
     def get_cache_key(cls, width: int, height: int, radius: int, progress: float,
@@ -73,7 +74,14 @@ class XProgressBarCache:
 
     @classmethod
     def clear_cache(cls):
-        """清除所有缓存"""
+        """清理所有缓存"""
+        cls._cache.clear()
+
+    @classmethod
+    def clear_for_theme(cls, revision: int):
+        if cls._theme_revision == revision:
+            return
+        cls._theme_revision = revision
         cls._cache.clear()
 
 
@@ -81,6 +89,7 @@ class XCircleProgressCache:
     """圆形进度条全局缓存管理器（LRU 缓存）"""
 
     _cache = OrderedDict()
+    _theme_revision = -1
 
     @classmethod
     def get_cache_key(cls, size: int, stroke_width: int, progress: float,
@@ -140,7 +149,14 @@ class XCircleProgressCache:
 
     @classmethod
     def clear_cache(cls):
-        """清除所有缓存"""
+        """清理所有缓存"""
+        cls._cache.clear()
+
+    @classmethod
+    def clear_for_theme(cls, revision: int):
+        if cls._theme_revision == revision:
+            return
+        cls._theme_revision = revision
         cls._cache.clear()
 
 
@@ -163,8 +179,10 @@ class XProgressBarBase:
         return _parse_color_value(color, self._get_color_map())
 
     def _on_theme_changed(self, theme_name):
-        """主题变化时清除缓存并更新显示"""
-        self._clear_cache()
+        """主题变化时清理缓存并重新显示"""
+        revision = theme_manager.theme_revision
+        XProgressBarCache.clear_for_theme(revision)
+        XCircleProgressCache.clear_for_theme(revision)
         self.update()
 
     def _schedule_update(self):

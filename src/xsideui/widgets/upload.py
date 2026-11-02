@@ -3,6 +3,7 @@ from typing import List, Optional
 
 from .. import XIcon
 from ..utils.qt_compat import (QDragEnterEvent, QDropEvent, QMouseEvent, QDragMoveEvent,QWidget, QVBoxLayout, QFileDialog,QThread, Signal, Qt, QSize, QFileInfo, QCursor)
+from ..utils.border import XBorderOverlay, theme_radius, alpha_color
 from .label import XLabel
 from .pushbutton import XPushButton
 from .menu import XMenu
@@ -232,6 +233,24 @@ class XUpload(QWidget):
 
         drop_layout.addStretch()
         layout.addWidget(self.drop_area)
+        self._border_overlay = XBorderOverlay(
+            self.drop_area,
+            radius=lambda: theme_radius("l"),
+            color=self._border_color,
+            width_logical=2.0,
+            dashed=self._border_dashed,
+        )
+
+    def _border_color(self):
+        if str(self.drop_area.property("show-border")).lower() == "false":
+            return None
+        dragging = str(self.drop_area.property("dragging")).lower() == "true"
+        if dragging or self.drop_area.underMouse():
+            return alpha_color(theme_manager.colors.success, 0.3)
+        return theme_manager.colors.border
+
+    def _border_dashed(self):
+        return str(self.drop_area.property("dragging")).lower() != "true"
 
     # --- 拖拽交互逻辑 ---
 

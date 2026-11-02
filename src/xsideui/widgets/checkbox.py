@@ -4,16 +4,16 @@
 """
 from typing import Union
 
-from ..utils.qt_compat import QColor, QPainter, QPen, QPainterPath, QPixmap, Qt, Signal, QRectF, QSize, QTimer, \
+from ..utils.qt_compat import QColor, QPainter, QPen, QPainterPath, Qt, Signal, QRectF, QSize, QTimer, \
     QCheckBox, QEvent
+from ..utils.border import snap_width, snap_rect
 
 from ..theme.theme import theme_manager
 from ..xenum import XColor, XSize
 from ..i18n import XI18N
 
 # 常量
-BORDER_WIDTH = 2
-MAX_CACHE_SIZE = 50
+CHECK_COLOR = "#f5f5f5"
 UPDATE_INTERVAL = 16  # ~60fps
 
 
@@ -41,29 +41,6 @@ def _parse_color(color):
     }
 
     return color_map.get(color.lower(), color)
-
-
-class XCheckBoxCache:
-    """全局缓存管理器（带大小限制）"""
-    _cache = {}
-
-    @classmethod
-    def get_pixmap(cls, key, draw_func):
-        """获取或创建缓存的 QPixmap"""
-        if key in cls._cache:
-            return cls._cache[key]
-
-        if len(cls._cache) >= MAX_CACHE_SIZE:
-            cls._cache.clear()
-
-        pixmap = draw_func()
-        cls._cache[key] = pixmap
-        return pixmap
-
-    @classmethod
-    def clear_cache(cls):
-        """清除所有缓存"""
-        cls._cache.clear()
 
 
 class XCheckBox(QCheckBox):
@@ -144,7 +121,7 @@ class XCheckBox(QCheckBox):
 
         self.setFixedHeight(config['height'])
 
-        font = theme_manager.get_font("size_s", "weight_medium")
+        font = theme_manager.get_font_px(config['font_size'], "weight_medium")
         self.setFont(font)
 
     def _get_size_config(self):
@@ -161,15 +138,14 @@ class XCheckBox(QCheckBox):
         if size in theme_manager.checkbox:
             self._size = size
             self._update_size()
-            XCheckBoxCache.clear_cache()
             self._schedule_update()
+            self.updateGeometry()
         return self
 
     def set_color(self, color):
         """设置复选框颜色"""
         self._color_name = color
         self._color = _parse_color(color)
-        XCheckBoxCache.clear_cache()
         self._schedule_update()
         return self
 
@@ -200,7 +176,7 @@ class XCheckBox(QCheckBox):
                 'text': colors.text_disabled,
                 'border': colors.text_disabled,
                 'bg': colors.text_disabled if self.isChecked() else colors.bg_2,
-                'check': colors.bg_1 if self.isChecked() else None
+                'check': CHECK_COLOR if self.isChecked() else None
             }
 
         base_color = QColor(self._color)
@@ -216,7 +192,7 @@ class XCheckBox(QCheckBox):
                 'text': colors.text_1,
                 'border': display_color,
                 'bg': display_color,
-                'check': colors.bg_1
+                'check': CHECK_COLOR
             }
 
         return {
@@ -272,6 +248,7 @@ class XCheckBox(QCheckBox):
         dpr = self.devicePixelRatioF()
 
         # 绘制文本
+        painter.setFont(self.font())
         painter.setPen(QColor(colors['text']))
         painter.drawText(
             QRectF(text_left, 0, self.width() - text_left, self.height()),
@@ -279,76 +256,50 @@ class XCheckBox(QCheckBox):
             self.text()
         )
 
-        # 绘制复选框（使用缓存）
-        checkbox_key = (self._size, self.isChecked(), self.isEnabled(), self._is_hover,
-                        colors['bg'], colors['border'], colors['check'], dpr)
-        pixmap = XCheckBoxCache.get_pixmap(
-            checkbox_key,
-            lambda: self._create_checkbox_pixmap(config, colors)
-        )
+        # 直接绘制复选框，避免 pixmap 在分数 DPR 下裁切/缩放
+        box_size = float(config['box_size'])
+        box = snap_rect(QRectF(
+            float(box_margin),
+            (self.height() - box_size) / 2.0,
+            box_size,
+            box_size,
+        ), dpr)
+        radius = 3.0
+        border_width = snap_width(float(config.get('border_width', 1.5)), dpr)
 
-        # 居中绘制 Pixmap
-        pixmap_margin = 4
-        py = (self.height() - pixmap.height() / pixmap.devicePixelRatio()) / 2
-        px = box_margin - pixmap_margin
-        painter.drawPixmap(px, py, pixmap)
-
-    def _create_checkbox_pixmap(self, config, colors):
-        """创建高清的复选框 Pixmap
-
-        特性：
-        - 支持高分屏（Retina/4K）
-        - 使用抗锯齿
-        - 圆角矩形
-        - 黄金比例勾选标记
-        """
-        box_size = config['box_size']
-        margin = 4
-        total_size = box_size + margin * 2
-
-        # 支持高分屏
-        dpr = self.devicePixelRatioF()
-        pixmap = QPixmap(total_size * dpr, total_size * dpr)
-        pixmap.setDevicePixelRatio(dpr)
-        pixmap.fill(Qt.transparent)
-
-        painter = QPainter(pixmap)
-        painter.setRenderHint(QPainter.Antialiasing)
-
-        rect = QRectF(margin, margin, box_size, box_size)
-
-        # 绘制背景和边框
         if self.isChecked():
             painter.setPen(Qt.NoPen)
             painter.setBrush(QColor(colors['bg']))
-            painter.drawRoundedRect(rect, 3, 3)
+            painter.drawRoundedRect(box, radius, radius)
+
+            if colors['check']:
+                check_pen = QPen(QColor(colors['check']))
+                # 对勾线宽与边框保持一致
+                check_pen.setWidthF(border_width)
+                check_pen.setCapStyle(Qt.RoundCap)
+                check_pen.setJoinStyle(Qt.RoundJoin)
+                painter.setPen(check_pen)
+
+                path = QPainterPath()
+                w, h = box.width(), box.height()
+                lx, ly = box.left(), box.top()
+                path.moveTo(lx + w * 0.24, ly + h * 0.5)
+                path.lineTo(lx + w * 0.44, ly + h * 0.68)
+                path.lineTo(lx + w * 0.74, ly + h * 0.32)
+                painter.drawPath(path)
         else:
-            pen = QPen(QColor(colors['border']))
-            pen.setWidthF(1.5)
-            pen.setJoinStyle(Qt.RoundJoin)
-            painter.setPen(pen)
-            painter.setBrush(Qt.NoBrush)
-            painter.drawRoundedRect(rect.adjusted(0.5, 0.5, -0.5, -0.5), 3, 3)
-
-        # 绘制勾选标记（黄金比例）
-        if self.isChecked() and colors['check']:
-            # check_pen = QPen(QColor(colors['check']))
-            check_pen = QPen(QColor('#F5F5F5'))
-            check_pen.setWidthF(box_size * 0.16)
-            check_pen.setCapStyle(Qt.RoundCap)
-            check_pen.setJoinStyle(Qt.RoundJoin)
-            painter.setPen(check_pen)
-
-            path = QPainterPath()
-            w, h = rect.width(), rect.height()
-            lx, ly = rect.left(), rect.top()
-            path.moveTo(lx + w * 0.24, ly + h * 0.5)
-            path.lineTo(lx + w * 0.44, ly + h * 0.68)
-            path.lineTo(lx + w * 0.74, ly + h * 0.32)
-            painter.drawPath(path)
-
-        painter.end()
-        return pixmap
+            # 用填充环绘制边框，避免描边在圆角处的 AA 厚度差异
+            outer = QPainterPath()
+            outer.addRoundedRect(box, radius, radius)
+            inner = QPainterPath()
+            inner.addRoundedRect(
+                box.adjusted(border_width, border_width, -border_width, -border_width),
+                max(0.0, radius - border_width),
+                max(0.0, radius - border_width),
+            )
+            painter.setPen(Qt.NoPen)
+            painter.setBrush(QColor(colors['border']))
+            painter.fillPath(outer.subtracted(inner), QColor(colors['border']))
 
     def sizeHint(self):
         """返回建议的尺寸"""
@@ -366,7 +317,6 @@ class XCheckBox(QCheckBox):
 
     def _on_theme_changed(self, theme_name):
         """处理主题变化事件"""
-        XCheckBoxCache.clear_cache()
         self._color = _parse_color(self._color_name)
         self._update_size()
         self.update()

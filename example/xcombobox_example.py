@@ -95,4 +95,4 @@ if __name__ == "__main__":
     XI18N.set_language("zh_CN")
     window = XComboBoxExample()
     window.show()
-    sys.exit(app.exec_())
+    sys.exit(app.exec())

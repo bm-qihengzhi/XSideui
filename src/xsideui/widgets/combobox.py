@@ -1,6 +1,8 @@
 from typing import Union
 
 from ..utils.qt_compat import (QComboBox, QCompleter, QListView, QWidget, Qt, QEvent, QIcon, QStyledItemDelegate, QTimer)
+from ..utils.border import XBorderOverlay, theme_radius, SIZE_RADIUS_KEY
+from ..theme import theme_manager
 from .xarrowbutton import XArrowButton
 from ..icon import IconName
 from ..xenum import XSize
@@ -37,6 +39,23 @@ class XComboBox(QComboBox):
         if searchable:
             self._setup_search()
         self._update_style()
+        self._border_overlay = XBorderOverlay(
+            self,
+            radius=lambda: theme_radius(SIZE_RADIUS_KEY.get(self._size_value, "m")),
+            color=self._border_color,
+        )
+
+    def _border_color(self):
+        if self.property("borderVisible") == "none":
+            return None
+        if not self.isEnabled():
+            return theme_manager.colors.border
+        line_edit = self.lineEdit()
+        if self.hasFocus() or (line_edit is not None and line_edit.hasFocus()):
+            return theme_manager.colors.primary
+        if self.underMouse():
+            return theme_manager.colors.text_2
+        return theme_manager.colors.border
 
 
     def _setup_search(self):
@@ -89,6 +108,8 @@ class XComboBox(QComboBox):
         self._arrow_btn.setFixedSize(btn_size, btn_size)
         self._arrow_btn.move(w - btn_size - 6, margin)
         self._arrow_btn.raise_()
+        if hasattr(self, '_border_overlay'):
+            self._border_overlay.raise_()
         right_padding = btn_size + 10
         if self._searchable and self.lineEdit():
             self.lineEdit().setTextMargins(0, 0, right_padding, 0)

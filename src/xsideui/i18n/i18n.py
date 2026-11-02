@@ -4,7 +4,7 @@ from typing import List, Optional, Dict
 
 from ..utils.qt_compat import (
     QObject, QTranslator, QCoreApplication,
-    QEvent, QLibraryInfo, Signal
+    QEvent, Signal, get_translations_path
 )
 
 
@@ -51,8 +51,8 @@ class I18nManager(QObject):
 
         self.current_lang = "zh_CN"
 
-        # 默认语言文件存放路径 (假设在当前文件的 custom_langs 目录下)
-        self.base_lang_path = Path(__file__).parent / "custom_langs"
+        # 默认语言文件存放路径（组件库内置翻译位于 langs 目录）
+        self.base_lang_path = Path(__file__).parent / "langs"
 
         # 存储自定义路径: [{"path": str, "context": str}, ...]
         self._custom_paths = []
@@ -100,7 +100,6 @@ class I18nManager(QObject):
         # 3. 核心改进：处理 args 填充
         # 即使翻译失败返回了原文，也要尝试填充占位符
         if args:
-            print(f"[Args Processing]: Replacing with {args}")
             for i, val in enumerate(args):
                 # 将 %1, %2 ... 替换为 args 列表中的内容
                 placeholder = f"%{i + 1}"
@@ -179,14 +178,12 @@ class I18nManager(QObject):
 
         # 2. 加载 Qt 标准对话框等翻译
         app.removeTranslator(self.qt_translator)
-        # 兼容 Qt5/Qt6 获取路径的方法
-        func = getattr(QLibraryInfo, 'path', getattr(QLibraryInfo, 'location', None))
-        qt_trans_path = func(QLibraryInfo.TranslationsPath)
-
-        for name in [f"qt_{lang_code}", f"qtbase_{lang_code}"]:
-            if self.qt_translator.load(name, qt_trans_path):
-                app.installTranslator(self.qt_translator)
-                break
+        qt_trans_path = get_translations_path()
+        if qt_trans_path:
+            for name in [f"qt_{lang_code}", f"qtbase_{lang_code}"]:
+                if self.qt_translator.load(name, qt_trans_path):
+                    app.installTranslator(self.qt_translator)
+                    break
 
         # 3. 加载第三方自定义翻译
         self._load_custom_translators(lang_code)

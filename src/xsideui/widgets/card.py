@@ -1,5 +1,7 @@
 from enum import Enum
 from ..utils.qt_compat import QLayout, QVBoxLayout, QHBoxLayout, QWidget, Qt, Signal
+from ..utils.border import XBorderOverlay, theme_radius
+from ..theme import theme_manager
 from .divider import XDivider
 from .label import XLabel
 
@@ -91,6 +93,19 @@ class XCardBase(QWidget, LayoutCleanerMixin):
         self.layout = self.create_layout(self, is_vbox=True)
         self.container = self.create_widget("xcard-container")
         self.layout.addWidget(self.container)
+        self._border_overlay = XBorderOverlay(
+            self.container,
+            radius=theme_radius("m"),
+            color=self._card_border_color,
+        )
+
+    def _card_border_color(self, hovered=None):
+        """卡片边框颜色：仅可点击卡片在 hover 时加深。"""
+        if hovered is None:
+            hovered = self.container.underMouse()
+        if hovered and getattr(self, "_clickable", False):
+            return theme_manager.colors.text_3
+        return theme_manager.colors.border
 
     def create_layout(self, parent_or_layout, is_vbox=True, margins=(0, 0, 0, 0), spacing=2):
         """
@@ -198,6 +213,8 @@ class XCard(XCardBase):
         """
         self._clickable = clickable
         self.setCursor(Qt.PointingHandCursor if clickable else Qt.ArrowCursor)
+        if hasattr(self, '_border_overlay'):
+            self._border_overlay.update()
         return self
 
     def mousePressEvent(self, event):

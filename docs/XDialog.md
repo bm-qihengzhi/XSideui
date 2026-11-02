@@ -5,7 +5,7 @@
 
 ## 示例
 
-![XDialog示例](./images/XDialog.png "XDialog示例")
+> 截图待补充。
 
 ## 导入
 
@@ -18,7 +18,7 @@ from xsideui import XDialog
 | 参数 | 类型 | 默认值 | 说明 |
 |------|------|--------|------|
 | `title` | str | "XDialog" | 窗口标题 |
-| `logo` | str / QIcon | None | 窗口图标（路径或 QIcon 对象） |
+| `logo` | str / IconName / QIcon | None | 窗口图标；为 None 时不显示标题栏图标，也不设置窗口图标 |
 | `show_close` | bool | True | 是否显示关闭按钮 |
 | `parent` | QWidget | None | 父组件 |
 
@@ -29,7 +29,7 @@ from xsideui import XDialog
 | `addWidget(widget)` | 添加组件到内容区域 | self |
 | `addLayout(layout)` | 添加布局到内容区域 | self |
 | `set_title(title)` | 设置窗口标题 | self |
-| `set_logo(icon)` | 设置窗口图标 | self |
+| `set_logo(icon)` | 设置窗口图标，支持路径、IconName、图标名或 QIcon；传 None 清除 | self |
 | `hide_title_bar()` | 隐藏标题栏 | self |
 | `hide_minimize_button()` | 隐藏最小化按钮 | self |
 | `hide_maximize_button()` | 隐藏最大化按钮 | self |
@@ -127,6 +127,7 @@ if dialog.exec_() == QDialog.Accepted:
 
 1. **窗口拖拽**：按住标题栏可以拖拽移动窗口
 2. **调整大小**：窗口四角可以调整窗口大小
-3. **居中显示**：窗口会自动在父组件中居中显示
+3. **居中显示**：窗口会自动在父组件中居中显示，并限制在当前屏幕可用区域内
 4. **阴影优化**：调整窗口大小时会暂时移除阴影效果以提高性能
 5. **关闭按钮**：默认显示关闭按钮，可通过 `show_close=False` 隐藏
+6. **最小化/最大化/主题按钮**：XDialog 默认不显示这些按钮，对应的 `hide_*` 方法仅保留兼容接口

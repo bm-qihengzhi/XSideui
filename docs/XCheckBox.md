@@ -31,6 +31,8 @@ from xsideui import XCheckBox
 | 小尺寸 | XSize.SMALL | "small" | 24px | 16px | 12px |
 | 迷你尺寸 | XSize.MINI | "mini" | 22px | 14px | 11px |
 
+> 边框宽度：large/default 2px，small/mini 1.5px；对勾线宽与边框保持一致。
+
 ## 方法
 
 | 方法 | 说明 | 返回值 |

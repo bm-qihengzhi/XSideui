@@ -2,7 +2,7 @@
 QSpinBox#xspinbox,
 QDoubleSpinBox#xspinbox {
     background-color: {bg_2};
-    border: 1px solid {border};
+    border: 1px solid transparent;
     border-radius: {radius_s};
     padding: {spacing_s} {spacing_m};
     padding-right: 32px;
@@ -47,19 +47,19 @@ QDoubleSpinBox#xspinbox[componentSize="mini"] {
 
 QSpinBox#xspinbox:hover,
 QDoubleSpinBox#xspinbox:hover {
-    border-color: {text_2};
+    border-color: transparent;
 }
 
 QSpinBox#xspinbox:focus,
 QDoubleSpinBox#xspinbox:focus {
-    border-color: {primary};
+    border-color: transparent;
 }
 
 QSpinBox#xspinbox:disabled,
 QDoubleSpinBox#xspinbox:disabled {
     background-color: {bg_2};
     color: {text_disabled};
-    border-color: {border};
+    border-color: transparent;
 }
 
 /* 隐藏默认按钮 */
@@ -74,19 +74,23 @@ QDoubleSpinBox#xspinbox::down-button {
 }
 
 /* 自定义箭头按钮 */
-QPushButton {
+QSpinBox#xspinbox QPushButton,
+QDoubleSpinBox#xspinbox QPushButton {
     border: none;
     background-color: transparent;
 }
 
-QPushButton:hover {
+QSpinBox#xspinbox QPushButton:hover,
+QDoubleSpinBox#xspinbox QPushButton:hover {
     background-color: {fill_alpha_2};
 }
 
-QPushButton:pressed {
+QSpinBox#xspinbox QPushButton:pressed,
+QDoubleSpinBox#xspinbox QPushButton:pressed {
     background-color: {fill_alpha_3};
 }
 
-QPushButton:disabled {
+QSpinBox#xspinbox QPushButton:disabled,
+QDoubleSpinBox#xspinbox QPushButton:disabled {
     background-color: transparent;
 }

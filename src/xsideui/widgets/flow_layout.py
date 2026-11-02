@@ -1,4 +1,4 @@
-from ..utils.qt_compat import QLayout, QStyle, QPoint, QRect, QSize, Qt, QSizePolicy
+from ..utils.qt_compat import QLayout, QStyle, QPoint, QRect, QSize, Qt, QSizePolicy, QApplication
 
 
 class XFlowLayout(QLayout):
@@ -90,7 +90,9 @@ class XFlowLayout(QLayout):
         """获取项目间距"""
         if self._spacing >= 0:
             return self._spacing
-        return self.style().pixelMetric(QStyle.PM_DefaultLayoutSpacing)
+        parent = self.parentWidget()
+        style = parent.style() if parent is not None else QApplication.style()
+        return style.pixelMetric(QStyle.PM_LayoutHorizontalSpacing)
 
     def setSpacing(self, spacing):
         """设置项目间距"""

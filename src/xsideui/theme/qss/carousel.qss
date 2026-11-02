@@ -3,7 +3,7 @@ XCarousel {
     background-color: transparent;
 }
 
-QStackedWidget {
+XCarousel QStackedWidget {
     background-color: transparent;
     border-radius: {radius_m}; /* 给图片容器加个大圆角，更现代 */
 }

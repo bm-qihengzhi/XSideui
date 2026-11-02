@@ -1,7 +1,7 @@
 /* 日期编辑框组件 */
 QDateEdit#xqdateedit {
     background-color: {bg_2};
-    border: 1px solid {border};
+    border: 1px solid transparent;
     border-radius: {radius_m};
     color: {text_1};
     font-family: {font_family};
@@ -41,16 +41,16 @@ QDateEdit#xqdateedit[componentSize="mini"] {
 }
 
 QDateEdit#xqdateedit:hover {
-    border-color: {text_2};
+    border-color: transparent;
 }
 
 QDateEdit#xqdateedit:focus {
-    border-color: {primary};
+    border-color: transparent;
 }
 
 QDateEdit#xqdateedit:disabled {
     background-color: {bg_2};
-    border-color: {border};
+    border-color: transparent;
     color: {text_disabled};
 }
 
@@ -64,19 +64,20 @@ QDateEdit#xqdateedit::down-button {
 }
 
 /* 自定义箭头按钮 */
-QPushButton {
+QDateEdit#xqdateedit QPushButton {
     border: none;
     background-color: transparent;
 }
 
-QPushButton:hover {
+QDateEdit#xqdateedit QPushButton:hover {
     background-color: {fill_alpha_2};
 }
 
-QPushButton:pressed {
+QDateEdit#xqdateedit QPushButton:pressed {
     background-color: {fill_alpha_3};
 }
 
-QPushButton:disabled {
+QDateEdit#xqdateedit QPushButton:disabled {
     background-color: transparent;
 }
+

@@ -1,7 +1,7 @@
 from typing import List
 
 from ..utils.qt_compat import (Qt, QTabWidget, QTabBar, QEasingCurve, QPropertyAnimation, QRect, QPainter, Property,
-                               QColor, QRectF, QEvent, QSize)
+                               QColor, QRectF, QEvent, QSize, get_text_width)
 from ..theme import theme_manager
 from ..i18n import XI18N
 
@@ -37,11 +37,7 @@ class XTabBar(QTabBar):
         font_metrics = self.fontMetrics()
         text = self.tabText(index)
 
-        # 兼容性处理
-        if hasattr(font_metrics, 'horizontalAdvancement'):
-            text_width = font_metrics.horizontalAdvancement(text)
-        else:
-            text_width = font_metrics.width(text)
+        text_width = get_text_width(font_metrics, text)
 
         # 加上图标宽度（如果有图标的话）
         icon = self.tabIcon(index)

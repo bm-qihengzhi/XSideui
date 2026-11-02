@@ -1,4 +1,6 @@
 from ..utils.qt_compat import QWidget, QVBoxLayout, QHBoxLayout, QFrame, Qt, Signal, QPropertyAnimation, QEasingCurve
+from ..utils.border import XBorderOverlay, theme_radius
+from ..theme import theme_manager
 from .pushbutton import XPushButton
 from ..xenum import XButtonVariant, XSize, XColor
 from .label import XLabel
@@ -41,6 +43,11 @@ class XCollapse(QWidget):
         self.container_layout.setContentsMargins(0, 0, 0, 0)
         self.container_layout.setSpacing(0)
         self.main_layout.addWidget(self.container)
+        self._border_overlay = XBorderOverlay(
+            self.container,
+            radius=theme_radius("m"),
+            color=lambda: theme_manager.colors.border,
+        )
 
         self.header = QFrame()
         self.header.setObjectName("xcollapse-header")

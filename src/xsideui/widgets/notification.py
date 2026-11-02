@@ -8,6 +8,7 @@ from ..utils.qt_compat import (QWidget, QPushButton, QHBoxLayout, QVBoxLayout, Q
                                Qt, QPropertyAnimation, QEasingCurve, QTimer, QPoint, QSize, QApplication)
 from ..icon import IconName, XIcon
 from ..theme import theme_manager
+from ..utils.border import XBorderOverlay, theme_radius
 from ..xenum import XColor, XButtonVariant, XSize
 from .pushbutton import XPushButton
 from .label import XLabel
@@ -122,6 +123,11 @@ class XNotif(QWidget):
         # 创建容器
         self.container = QWidget(self)
         self.container.setObjectName('notification-container')
+        self._border_overlay = XBorderOverlay(
+            self.container,
+            radius=theme_radius("m"),
+            color=lambda: theme_manager.colors.border,
+        )
         main_layout.addWidget(self.container)
 
         # 创建水平布局

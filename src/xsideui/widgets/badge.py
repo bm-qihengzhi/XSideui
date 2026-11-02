@@ -456,7 +456,7 @@ class XIconBadge(XBadgeBase):
     def paintEvent(self, e):
         painter = QPainter(self)
         painter.setRenderHints(QPainter.Antialiasing | QPainter.SmoothPixmapTransform)
-        icon_obj = XIcon(self._icon_name, size=self.width(), color=self._color)
+        icon_obj = XIcon.get(self._icon_name, size=self.width(), color=self._color)
         # 根据当前设备的 DPR 获取高清 Pixmap
         pixmap = icon_obj.pixmap(dpr=self.devicePixelRatioF())
 

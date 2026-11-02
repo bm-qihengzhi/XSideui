@@ -261,9 +261,6 @@ class XNavTreeExample(XWidget):
             print(f'当前：{langs}, 已设置为:zh_CN')
 
 if __name__ == '__main__':
-    # 开启了高分屏支持 适用于PySide2
-    QApplication.setAttribute(Qt.AA_EnableHighDpiScaling)
-    QApplication.setAttribute(Qt.AA_UseHighDpiPixmaps)
     app = QApplication(sys.argv)
     XI18N.set_language("zh_CN")
     window = XNavTreeExample()

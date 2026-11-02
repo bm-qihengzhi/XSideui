@@ -2,7 +2,7 @@ import re
 
 from typing import Optional, Dict, List
 import xml.etree.ElementTree as ET
-from ..utils.qt_compat import QSvgRenderer, QPixmap, QIcon, QPainter, QTransform, Qt, QByteArray, QResource, QRect
+from ..utils.qt_compat import QSvgRenderer, QPixmap, QIcon, QPainter, QTransform, Qt, QByteArray, QResource, QRect, QGuiApplication
 from .xicon_cache import xicon_cache
 from . import xicons_rc
 
@@ -19,7 +19,10 @@ class XIconEngine:
 
     _svg_cache: Dict[str, str] = {}
     _svg_renderer_cache: Dict[str, QSvgRenderer] = {}
+    _recolored_svg_cache: Dict[tuple, str] = {}
+    _recolored_renderer_cache: Dict[tuple, QSvgRenderer] = {}
     _search_prefixes = [":/xsidiui/"]
+    _default_dpr_values = (1.0, 1.25, 1.5, 1.75, 2.0, 2.25, 2.5, 2.75, 3.0, 3.5, 4.0)
     _icons_initialized: bool = False
     _svg_directory: str = ""
 
@@ -181,8 +184,12 @@ class XIconEngine:
         svg_content = cls.load_svg(name)
         if svg_content is None: return None
 
-        # color 已经是解析后的颜色值，直接使用
-        svg_content = cls.recolor_svg(svg_content, color)
+        color_key = color or ""
+        recolor_key = (name, color_key)
+        recolored = cls._recolored_svg_cache.get(recolor_key)
+        if recolored is None:
+            recolored = cls.recolor_svg(svg_content, color)
+            cls._recolored_svg_cache[recolor_key] = recolored
 
         # 3. 初始化画布
         # 核心修改：强制物理像素向上取整，避免 1.25dpr 下出现 29.5px 这种非法尺寸
@@ -212,12 +219,15 @@ class XIconEngine:
             painter.setTransform(transform)
 
         # 5. 渲染 SVG
-        svg_bytes = QByteArray(svg_content.encode())
-        temp_renderer = QSvgRenderer(svg_bytes)
+        renderer = cls._recolored_renderer_cache.get(recolor_key)
+        if renderer is None:
+            renderer = QSvgRenderer(QByteArray(recolored.encode()))
+            if renderer.isValid():
+                cls._recolored_renderer_cache[recolor_key] = renderer
 
-        if temp_renderer.isValid():
+        if renderer is not None and renderer.isValid():
             target_rect = QRect(0, 0, size, size)
-            temp_renderer.render(painter, target_rect)
+            renderer.render(painter, target_rect)
 
         painter.end()
 
@@ -231,6 +241,20 @@ class XIconEngine:
 
 
     @classmethod
+    def _resolved_dpr_values(cls, dpr_values=None) -> list:
+        if dpr_values is not None:
+            return list(dpr_values)
+        values = set(cls._default_dpr_values)
+        try:
+            values.update(
+                round(float(screen.devicePixelRatio()), 4)
+                for screen in QGuiApplication.screens()
+            )
+        except Exception:
+            pass
+        return sorted(values)
+
+    @classmethod
     def create_icon(
         cls,
         name: str,
@@ -242,13 +266,11 @@ class XIconEngine:
         if cached is not None:
             return cached
 
-        pixmap = cls.create_pixmap(name, size, color)
-        if pixmap is None or pixmap.isNull():
+        icon = cls.create_multisize_icon(name, size, color)
+        if icon is None:
             return None
 
-        icon = QIcon(pixmap)
         xicon_cache.set_qicon(icon, name, size, color, True)
-
         return icon
 
     @classmethod
@@ -279,6 +301,8 @@ class XIconEngine:
         """清理所有缓存"""
         cls._svg_cache.clear()
         cls._svg_renderer_cache.clear()
+        cls._recolored_svg_cache.clear()
+        cls._recolored_renderer_cache.clear()
         xicon_cache.clear_all()
 
     @classmethod
@@ -322,14 +346,13 @@ class XIconEngine:
             name: 图标名称
             size: 图标逻辑尺寸
             color: 图标颜色（已解析）
-            dpr_values: DPR值列表，默认 [1.0, 1.25, 1.5, 1.75, 2.0]
+            dpr_values: DPR值列表，默认覆盖常见高 DPI 缩放值并合并当前屏幕 DPR
             
         Returns:
             包含多个DPR尺寸的QIcon
         """
 
-        if dpr_values is None:
-            dpr_values = [1.0, 1.25, 1.5, 1.75, 2.0]
+        dpr_values = cls._resolved_dpr_values(dpr_values)
         
         icon = QIcon()
         

@@ -62,8 +62,18 @@ from xsideui import XIcon, IconName, get_icon, get_pixmap, XColor, XSize
 | `with_small()` | 链式设置小尺寸 | self |
 | `with_large()` | 链式设置大尺寸 | self |
 | `with_default()` | 链式设置默认尺寸 | self |
-| `pixmap()` | 获取 QPixmap | QPixmap |
-| `icon()` | 获取 QIcon | QIcon |
+| `pixmap(dpr=None)` | 获取指定 DPR 的 QPixmap；未指定时使用当前屏幕 DPR | QPixmap |
+| `icon()` | 获取包含多 DPR 变体的 QIcon | QIcon |
+
+## 高 DPI
+
+`icon()` 会预生成常见 DPI 变体，并合并当前所有屏幕的实际 DPR：
+
+```text
+1.0, 1.25, 1.5, 1.75, 2.0, 2.25, 2.5, 2.75, 3.0, 3.5, 4.0
+```
+
+这样可以覆盖 Windows 常见的 125% / 150% / 200% / 225% / 250% / 300% 缩放。需要精确控制时使用 `pixmap(dpr=...)`。
 
 预加载图标到缓存。
 

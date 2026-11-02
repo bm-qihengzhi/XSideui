@@ -6,7 +6,7 @@ try:
     from PySide2.QtCore import QTimer, QPoint
     from PySide2.QtWidgets import (QApplication, QVBoxLayout, QHBoxLayout, QWidget, QPushButton)
 except ImportError:
-    from PySide6.QtCore import QTimer
+    from PySide6.QtCore import QTimer, QPoint
     from PySide6.QtWidgets import (QApplication, QVBoxLayout, QHBoxLayout, QWidget)
 
 from src.xsideui import XColor, XButtonVariant, XPushButton, XWidget, XTextBadge, XIconBadge, XLabel, \

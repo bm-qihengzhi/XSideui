@@ -1,7 +1,7 @@
 QTextEdit#xtextedit {
     background-color: {bg_2};
     color: {text_1};
-    border: 1px solid {border};
+    border: 1px solid transparent;
     border-radius: {radius_m};
     padding: {spacing_s};
     font-family: {font_family};
@@ -9,17 +9,17 @@ QTextEdit#xtextedit {
 }
 
 QTextEdit#xtextedit:hover {
-    border-color: {text_2};
+    border-color: transparent;
 }
 
 QTextEdit#xtextedit:focus {
-    border-color: {primary};
+    border-color: transparent;
 }
 
 QTextEdit#xtextedit:disabled {
     background-color: {primary_fill_3};
     color: {text_3};
-    border-color: {border};
+    border-color: transparent;
 }
 
 QTextEdit#xtextedit QScrollBar:vertical {

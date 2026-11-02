@@ -52,9 +52,23 @@ class XLabel(QLabel):
 
     @staticmethod
     def _scale_font_size(size: int) -> int:
-        """根据 DPI 缩放字体大小"""
-        scale = XLabel._get_dpi_scale()
-        return int(size * scale)
+        """返回逻辑像素字号。
+
+        Qt5 / Qt6 的样式表 px 都按逻辑像素处理，DPR 缩放交由 Qt 处理；
+        不再手动乘 DPR，避免默认 QSS 字号与自定义字号不一致。
+        """
+        return int(size)
+
+    def _font_family(self) -> str:
+        family = ""
+        try:
+            family = self._theme.fonts.get("family", "")
+        except (AttributeError, TypeError):
+            family = ""
+        if family:
+            return family
+        fallback = ", ".join(f'"{name}"' for name in self.FONT_FAMILIES)
+        return f"{fallback}, sans-serif"
 
     def __init__(
             self,
@@ -155,7 +169,6 @@ class XLabel(QLabel):
     def _apply_base_style(self):
         """应用基础样式"""
         self.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Preferred)
-        self.setAttribute(Qt.WA_TranslucentBackground)
         self.setAlignment(self._alignment)
         self.setWordWrap(self._word_wrap)
 
@@ -210,7 +223,7 @@ class XLabel(QLabel):
         # 6. 生成并应用 QSS
         qss = f"""
             QLabel {{
-                font-family: {", ".join(self.FONT_FAMILIES)};
+                font-family: {self._font_family()};
                 font-size: {scaled_size}px;
                 font-weight: {target_weight};
                 color: {color};
@@ -271,6 +284,12 @@ class XLabel(QLabel):
     def set_style(self, style: 'XLabel.Style'):
         """设置预设样式"""
         self._style = style
+        self._custom_color = None
+        self._size = None
+        self._weight = None
+        self._letter_spacing = 0.3
+        self._underline = False
+        self._strike_out = False
         self._has_custom_style = False
         self.setStyleSheet("")
         self.setObjectName(f"label-{self._style.value}")

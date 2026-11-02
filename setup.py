@@ -7,7 +7,7 @@ def read_file(filename):
 
 setup(
     name="xsideui",
-    version="1.3.0",
+    version="1.3.11",
     author="heng zhi qi",
     author_email="bmscriptsbox@163.com",
     description="A modern PySide2 / PySide6 component library with rich UI components and theme support",
@@ -21,7 +21,7 @@ setup(
 
     # 包含的数据文件
     package_data={
-        'xsideui': ['**/*.qss', '**/*.ui', '**/*.json'],  # 更具体的包名和文件类型
+        'xsideui': ['**/*.qss', '**/*.ui', '**/*.json', '**/*.qm', '**/*.ts'],
         'xsideui.color_json': ['**/*.json'],  # 主题文件
     },
     include_package_data=True,  # 包含版本控制中的文件

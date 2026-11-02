@@ -1,6 +1,18 @@
 from ..utils.qt_compat import QWidget, QDialog, QVBoxLayout, QFrame, QGraphicsDropShadowEffect, QSizeGrip, QColor, \
-    QIcon, Qt, QTimer, QEvent, QApplication, QCursor
+    QIcon, Qt, QTimer, QEvent, QApplication, QCursor, QPainter
+from ..utils.border import XBorderOverlay, theme_radius
+from ..icon import IconName, XIcon
+from ..theme import theme_manager
 from .title_bar import XTitleBar
+
+
+SHADOW_MARGIN = 18
+GRIP_SIZE = 16
+
+
+class _DialogSizeGrip(QSizeGrip):
+    def paintEvent(self, event):
+        pass
 
 
 class XDialog(QDialog):
@@ -19,16 +31,15 @@ class XDialog(QDialog):
 
             Args:
                 title: 对话框标题文字。
-                logo: 标题栏图标路径或图标名称。若为 None 则不显示图标。
+                logo: 标题栏图标路径、IconName 或 QIcon。若为 None 则不显示图标。
                 show_close: 是否显示标题栏右侧的关闭按钮。
                 parent: 父窗口。设置后对话框将以模态或非模态形式依附于父窗口。
             """
         self.setObjectName("xdialog")
         self._title = title
+        self.setWindowTitle(title)
         self._logo = logo
         self._show_close = show_close
-        self._is_maximized = False
-        self._original_margins = None
 
         self.setWindowFlags(Qt.FramelessWindowHint | Qt.Dialog)
         self.setAttribute(Qt.WA_TranslucentBackground)
@@ -37,12 +48,16 @@ class XDialog(QDialog):
         self._is_dragging = False
 
         self._init_widget()
+        if logo is not None:
+            self.set_logo(logo)
 
     def _init_widget(self):
         """初始化窗口组件"""
         # 阴影缓冲区 (Margin)
         self.root_layout = QVBoxLayout(self)
-        self.root_layout.setContentsMargins(2, 2, 2, 2)
+        self.root_layout.setContentsMargins(
+            SHADOW_MARGIN, SHADOW_MARGIN, SHADOW_MARGIN, SHADOW_MARGIN
+        )
         self.root_layout.setSpacing(0)
 
         # 阴影容器 (Shadow Frame)
@@ -56,6 +71,14 @@ class XDialog(QDialog):
         self._shadow.setOffset(0, 4)
         self._shadow.setColor(QColor(0, 0, 0, 30))
         self.shadow_frame.setGraphicsEffect(self._shadow)
+        self._shadow_restore_timer = QTimer(self)
+        self._shadow_restore_timer.setSingleShot(True)
+        self._shadow_restore_timer.timeout.connect(self._restore_shadow)
+        self._border_overlay = XBorderOverlay(
+            self.shadow_frame,
+            radius=theme_radius("l"),
+            color=lambda: theme_manager.colors.border,
+        )
 
         # 内容区域 (业务组件放在这里)
         self.content_layout = QVBoxLayout(self.shadow_frame)
@@ -108,16 +131,34 @@ class XDialog(QDialog):
         """设置窗口图标
 
         Args:
-            icon: 图标路径或 QIcon 对象
+            icon: 图标路径、IconName、图标名或 QIcon；传 None 清除图标
 
         Returns:
             self (支持链式调用)
         """
+        window_icon = QIcon()
+        if not (icon is None or (isinstance(icon, str) and not icon)):
+            try:
+                if isinstance(icon, QIcon):
+                    window_icon = icon
+                elif isinstance(icon, IconName):
+                    window_icon = XIcon.get(name=icon, size=18).icon()
+                elif isinstance(icon, str):
+                    lower = icon.lower()
+                    if icon.startswith(":") or lower.endswith(
+                        (".png", ".svg", ".jpg", ".jpeg", ".ico", ".bmp")
+                    ):
+                        window_icon = QIcon(icon)
+                    else:
+                        window_icon = XIcon.get(name=icon, size=18).icon()
+                else:
+                    icon = None
+            except Exception:
+                window_icon = QIcon()
+                icon = None
+
         self._logo = icon
-        if isinstance(icon, str):
-            self.setWindowIcon(QIcon(icon))
-        elif isinstance(icon, QIcon):
-            self.setWindowIcon(icon)
+        self.setWindowIcon(window_icon)
         self.title_bar.set_logo(icon)
         return self
 
@@ -170,6 +211,10 @@ class XDialog(QDialog):
             show_close=self._show_close,
             show_dark=False,
             rounded_buttons=True,
+            show_logo=not (
+                self._logo is None
+                or (isinstance(self._logo, str) and not self._logo)
+            ),
             parent=self
         )
 
@@ -182,23 +227,21 @@ class XDialog(QDialog):
     def _setup_grips(self):
         """初始化窗口调整大小的抓手"""
         self.grips = []
-        grip_size = 16
 
         for _ in range(4):
-            grip = QSizeGrip(self)
-            grip.setStyleSheet("background-color: transparent;")
-            grip.setFixedSize(grip_size, grip_size)
+            grip = _DialogSizeGrip(self)
+            grip.setStyleSheet("background-color: transparent; border: none;")
+            grip.setFixedSize(GRIP_SIZE, GRIP_SIZE)
             self.grips.append(grip)
 
         self._update_grips_position()
 
     def _update_grips_position(self):
         """更新抓手位置"""
-        grip_size = 16
-        self.grips[0].move(self.width() - grip_size, self.height() - grip_size)
-        self.grips[1].move(0, self.height() - grip_size)
+        self.grips[0].move(self.width() - GRIP_SIZE, self.height() - GRIP_SIZE)
+        self.grips[1].move(0, self.height() - GRIP_SIZE)
         self.grips[2].move(0, 0)
-        self.grips[3].move(self.width() - grip_size, 0)
+        self.grips[3].move(self.width() - GRIP_SIZE, 0)
 
     def showEvent(self, event):
         super().showEvent(event)
@@ -206,20 +249,35 @@ class XDialog(QDialog):
         p = self.parent()
         if p:
             parent_center = p.mapToGlobal(p.rect().center())
+            screen = QApplication.screenAt(parent_center)
         else:
-            screen = QApplication.screenAt(QCursor.pos()) or QApplication.primaryScreen()
-            if not screen:
-                return
-            parent_center = screen.availableGeometry().center()
+            screen = QApplication.screenAt(QCursor.pos())
+            parent_center = None
+
+        screen = screen or QApplication.primaryScreen()
+        if not screen:
+            return
+
+        avail = screen.availableGeometry()
+        if parent_center is None:
+            parent_center = avail.center()
         geo.moveCenter(parent_center)
-        self.move(geo.topLeft())
+        x = max(avail.left(), min(geo.left(), avail.right() - geo.width() + 1))
+        y = max(avail.top(), min(geo.top(), avail.bottom() - geo.height() + 1))
+        self.move(x, y)
+
+    def paintEvent(self, event):
+        super().paintEvent(event)
+        painter = QPainter(self)
+        for grip in getattr(self, "grips", []):
+            painter.fillRect(grip.geometry(), QColor(0, 0, 0, 1))
 
     def resizeEvent(self, event):
         # 在调整大小开始时，暂时禁用阴影效果，减少 CPU 负担
         if self._shadow.isEnabled():
             self._shadow.setEnabled(False)
         super().resizeEvent(event)
-        QTimer.singleShot(100, self._restore_shadow)
+        self._shadow_restore_timer.start(100)
 
         self._update_grips_position()
 

@@ -12,42 +12,26 @@ QTreeWidget#xnavtree::item:hover {
 
 /* 美化滚动条 */
 QTreeWidget#xnavtree QScrollBar:vertical {
-    width: 4px;
+    border: none;
     background: transparent;
+    width: 6px;
     margin: 0px;
 }
-QTreeWidget#xnavtree QScrollBar::handle:vertical {
-    background: {fill};
-    min-height: 20px;
-    border-radius: 2px;
-}
 
-/* 垂直滚动条整体 */
-QTreeWidget#xnavtree QScrollBar:vertical {
-    border: none;
-    background: transparent; /* 背景透明，保持侧边栏纯净 */
-    width: 6px;               /* 极窄宽度 */
-    margin: 0px 0px 0px 0px;
-}
-
-/* 滚动条滑块 (Handle) */
 QTreeWidget#xnavtree QScrollBar::handle:vertical {
-    background: rgba(120, 120, 120, 0.2); /* 默认半透明灰色 */
+    background: {text_1_alpha_2};
     min-height: 30px;
-    border-radius: 3px;                   /* 圆角胶囊形状 */
+    border-radius: 3px;
 }
 
-/* 鼠标悬停在滑块上时变深 */
 QTreeWidget#xnavtree QScrollBar::handle:vertical:hover {
-    background: rgba(120, 120, 120, 0.4);
+    background: {text_1_alpha_3};
 }
 
-/* 鼠标按下划块时 */
 QTreeWidget#xnavtree QScrollBar::handle:vertical:pressed {
-    background: {primary};               /* 使用你的主题色，或者更深的灰色 */
+    background: {primary};
 }
 
-/* 隐藏滚动条上下的控制按钮 (箭头) */
 QTreeWidget#xnavtree QScrollBar::add-line:vertical,
 QTreeWidget#xnavtree QScrollBar::sub-line:vertical {
     border: none;
@@ -55,19 +39,35 @@ QTreeWidget#xnavtree QScrollBar::sub-line:vertical {
     height: 0px;
 }
 
-/* 隐藏滚动条轨道 (Track) */
 QTreeWidget#xnavtree QScrollBar::add-page:vertical,
 QTreeWidget#xnavtree QScrollBar::sub-page:vertical {
     background: none;
 }
 
-/* 水平滚动条 (如果需要) */
 QTreeWidget#xnavtree QScrollBar:horizontal {
     border: none;
     background: transparent;
     height: 6px;
 }
+
 QTreeWidget#xnavtree QScrollBar::handle:horizontal {
-    background: rgba(120, 120, 120, 0.2);
+    background: {text_1_alpha_2};
     border-radius: 3px;
+    min-width: 30px;
+}
+
+QTreeWidget#xnavtree QScrollBar::handle:horizontal:hover {
+    background: {text_1_alpha_3};
+}
+
+QTreeWidget#xnavtree QScrollBar::add-line:horizontal,
+QTreeWidget#xnavtree QScrollBar::sub-line:horizontal {
+    border: none;
+    background: none;
+    width: 0px;
+}
+
+QTreeWidget#xnavtree QScrollBar::add-page:horizontal,
+QTreeWidget#xnavtree QScrollBar::sub-page:horizontal {
+    background: none;
 }

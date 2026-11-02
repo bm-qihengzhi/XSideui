@@ -6,7 +6,7 @@ import sys
 from xsideui import XPushButton, XSize, XButtonVariant, XI18N, XLineEdit
 
 try:
-    from PySide2.QtCore import Qt
+    from PySide2.QtCore import Qt, QTimer
     from PySide2.QtWidgets import QApplication, QWidget, QVBoxLayout, QHBoxLayout, QFrame, QStackedWidget
 except ImportError:
     from PySide6.QtCore import Qt, QTimer
@@ -34,7 +34,9 @@ class XmNavSimpleExample(XWidget):
         main_layout.setSpacing(0)
 
         # 2. 左侧导航 (Rails)
-        self.navbar = XNavSimple(icon_size=22)
+        self.navbar = XNavSimple(icon_size=18)
+        # 与默认标题栏高度 36 对齐，不修改标题栏高度
+        self.navbar.setFixedWidth(40)
         main_layout.addWidget(self.navbar)
 
         # 3. 右侧容器 (包含标题 + Stack)
@@ -114,8 +116,6 @@ class XmNavSimpleExample(XWidget):
 
 if __name__ == "__main__":
     # 开启了高分屏支持 适用于PySide2
-    QApplication.setAttribute(Qt.AA_EnableHighDpiScaling)
-    QApplication.setAttribute(Qt.AA_UseHighDpiPixmaps)
     app = QApplication(sys.argv)
     XI18N.set_language("zh_CN")
     window = XmNavSimpleExample()

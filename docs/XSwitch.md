@@ -26,12 +26,14 @@ from xsideui import XSwitch
 
 ## 尺寸
 
-| 尺寸 | 枚举值 | 字符串值 | 宽度 | 高度 |
-|------|--------|----------|------|------|
-| 大尺寸 | XSize.LARGE | "large" | 48px | 26px |
-| 默认尺寸 | XSize.DEFAULT | "default" | 40px | 22px |
-| 小尺寸 | XSize.SMALL | "small" | 32px | 18px |
-| 迷你尺寸 | XSize.MINI | "mini" | 24px | 14px |
+| 尺寸 | 枚举值 | 字符串值 | 轨道宽度 | 轨道高度 | 行高 | 字号 |
+|------|--------|----------|----------|----------|------|------|
+| 大尺寸 | XSize.LARGE | "large" | 48px | 24px | 40px | 15px |
+| 默认尺寸 | XSize.DEFAULT | "default" | 40px | 20px | 32px | 14px |
+| 小尺寸 | XSize.SMALL | "small" | 32px | 16px | 24px | 12px |
+| 迷你尺寸 | XSize.MINI | "mini" | 24px | 14px | 22px | 11px |
+
+> 轨道高度与同尺寸 CheckBox 方框、Radio 外径保持一致；行高与 CheckBox/Radio 一致，便于并排布局。
 
 ## 方法
 

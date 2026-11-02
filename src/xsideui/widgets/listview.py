@@ -4,8 +4,35 @@
 """
 from typing import Union, Optional
 
-from ..utils.qt_compat import Qt, QListView, QAbstractItemView, set_selection_rect_visible
+from ..utils.qt_compat import Qt, QListView, QAbstractItemView, QStyledItemDelegate, set_selection_rect_visible
+from ..utils.border import XBorderOverlay, theme_radius, alpha_color
+from ..utils.item_paint import paint_item
+from ..theme import theme_manager
 from ..xenum import XColor, XSize
+
+
+class _XListViewItemDelegate(QStyledItemDelegate):
+    """列表项委托：左右留白；不绘制分隔线。"""
+
+    def paint(self, painter, option, index):
+        view = self.parent()
+        alternate = bool(
+            view is not None
+            and view.alternatingRowColors()
+            and index.row() % 2 == 1
+        )
+        paint_item(
+            painter,
+            option,
+            index,
+            separator=False,
+            alternate_bg=theme_manager.colors.bg_2 if alternate else None,
+            hover_bg=alpha_color(theme_manager.colors.fill, 0.1),
+            selected_bg=alpha_color(theme_manager.colors.primary, 0.1),
+            selected_hover_bg=alpha_color(theme_manager.colors.primary, 0.3),
+            text_color=theme_manager.colors.text_1,
+            selected_text_color=theme_manager.colors.primary,
+        )
 
 
 class XListView(QListView):
@@ -65,6 +92,12 @@ class XListView(QListView):
 
         self._init_properties()
         self._apply_properties()
+        self.setItemDelegate(_XListViewItemDelegate(self))
+        self._border_overlay = XBorderOverlay(
+            self,
+            radius=lambda: theme_radius("m"),
+            color=lambda: theme_manager.colors.border if self._show_border else None,
+        )
 
     def _init_properties(self):
         """初始化基本属性"""
@@ -109,7 +142,7 @@ class XListView(QListView):
         """刷新 QSS 样式"""
         self.style().unpolish(self)
         self.style().polish(self)
-        self.update()
+        self.viewport().update()
 
     # ==================== 公共 API ====================
 
@@ -252,7 +285,7 @@ class XListView(QListView):
         Returns:
             self，支持链式调用
         """
-        self.setGridSize(self.gridSize())
+        self.setSpacing(spacing)
         return self
 
     def set_view_mode(self, mode: str) -> 'XListView':

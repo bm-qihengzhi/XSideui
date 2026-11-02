@@ -1,6 +1,6 @@
 # 主题系统
 
-高性能主题管理系统，支持明暗切换、自定义主题色和异步预加载。
+高性能主题管理系统，支持明暗切换、自定义主题色、双主题预加载和自适应扫掠动画。
 
 ## 导入
 
@@ -18,6 +18,8 @@ from xsideui.theme import theme_manager, ThemeType, ThemeColors, ThemeConfig
 | `is_dark` | bool | 是否为暗色主题 |
 | `theme_name` | str | 当前主题名称 |
 | `theme_type` | ThemeType | 当前主题类型 |
+| `theme_revision` | int | 主题版本号，主题或主题色变化时递增 |
+| `animation_widget_limit` | int | 扫掠动画的可见控件上限，默认 200 |
 | `fonts` | Dict | 当前主题字体配置 |
 | `spacing` | Dict | 当前主题间距配置 |
 | `height` | Dict | 当前主题高度配置 |
@@ -79,6 +81,12 @@ from xsideui.theme import theme_manager, ThemeType, ThemeColors, ThemeConfig
 | `code_number` | 代码数字色 |
 | `code_operator` | 代码操作符色 |
 
+## 性能说明
+
+- 内置 light / dark 主题会在初始化阶段预加载。
+- 窗口可见控件不超过 `animation_widget_limit` 时保留扫掠动画；超过时直接切换，避免复杂窗口因抓取快照和动画阻塞。
+- 主题切换期间复杂窗口会暂停刷新，样式与控件回调完成后统一恢复。
+
 ## 示例
 
 ```python
@@ -87,6 +95,9 @@ theme_manager.set_theme("dark")
 
 # 明暗切换
 theme_manager.toggle_theme()
+
+# 调整扫掠动画阈值（设为 0 可关闭动画）
+theme_manager.animation_widget_limit = 200
 
 # 设置主题色
 # 需在实例化QApplication后调用
@@ -111,11 +122,25 @@ theme_manager.theme_changed.connect(lambda: print("主题已更改"))
 
 ## 特性
 
-- ✅ 快速启动（只加载当前主题）
-- ✅ 快速切换（全局样式表 + 异步预加载）
+- ✅ 快速启动（初始化后预加载内置主题）
+- ✅ 快速切换（全局样式表 + 批量刷新）
+- ✅ 自适应扫掠动画（复杂窗口自动直接切换）
 - ✅ 智能缓存
 - ✅ 自定义主题色
 - ✅ 明暗切换
 - ✅ 自定义主题注册
 - ✅ 主题预加载
 - ✅ 透明度支持
+
+## 高分屏边框渲染
+
+组件可见边框不再由 QSS 颜色绘制：
+
+- QSS 中保留 `border: 1px solid transparent`，仅用于占位与圆角裁剪；
+- 实际边框由 `xsideui.utils.border.XBorderOverlay` 按 **1 物理像素** 绘制，
+  在 125% / 150% 等非整数 DPR 下仍保持清晰；
+- 各组件通过 `_border_color()` 与圆角回调跟随 hover / focus / disabled / 主题变化。
+
+因此修改边框颜色时，请同步更新对应组件的 `_border_color()`（或直接使用
+`theme_manager.colors`），不要恢复 QSS 中可见的 `border-color`，否则会与覆盖层叠加。
+

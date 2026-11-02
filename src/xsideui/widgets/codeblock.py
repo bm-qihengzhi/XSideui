@@ -3,6 +3,7 @@
 """
 import re
 from ..utils.qt_compat import QFont, QSyntaxHighlighter, QTextCharFormat, QColor, QPlainTextEdit, Qt
+from ..utils.border import install_input_border
 from ..theme import theme_manager
 
 
@@ -26,6 +27,7 @@ class XCodeBlock(QPlainTextEdit):
         self.setPlainText(code)
         self.setFont(self._get_code_font())
         self.highlighter = PythonHighlighter(self.document())
+        self._border_overlay = install_input_border(self)
 
 
     def _get_code_font(self):

@@ -19,7 +19,7 @@ import importlib.resources as _resources
 
 from ..utils.qt_compat import QFont, QObject, QSettings, QThread, Signal, QApplication, QWidget, QLabel, \
     QPropertyAnimation, QEasingCurve, QPainter, QPainterPath, QPolygon, \
-    QPoint, Qt, Property, QLinearGradient, QColor
+    QPoint, Qt, Property, QLinearGradient, QColor, get_font_families
 from .qss_loader import qss_loader
 from .thmem_config import ThemeConfig
 from .theme_types import ThemeColors, ThemeType
@@ -169,7 +169,7 @@ class ThemePreloadThread(QThread):
 class ThemeTransitioner(QLabel):
     """主题切换过渡遮罩 - 横向对角扫掠版 (Diagonal Wipe)"""
 
-    def __init__(self, target_widget: QWidget, duration=600):
+    def __init__(self, target_widget: QWidget, duration=600, auto_start=True):
         super().__init__(target_widget)
         # 1. 捕获旧外观
         self._pixmap = target_widget.grab()
@@ -178,6 +178,7 @@ class ThemeTransitioner(QLabel):
 
         # 2. 动画属性
         self._progress = 0.0
+        self._started = False
         self.ani = QPropertyAnimation(self, b"progress")
         self.ani.setDuration(duration)
         self.ani.setStartValue(0.0)
@@ -186,6 +187,13 @@ class ThemeTransitioner(QLabel):
         self.ani.finished.connect(self.deleteLater)
 
         self.show()
+        if auto_start:
+            self.start()
+
+    def start(self):
+        if self._started:
+            return
+        self._started = True
         self.ani.start()
 
     @Property(float)
@@ -337,6 +345,8 @@ class Theme(QObject):
             self._preloaded_themes = set()
             self._stylesheet_applied = False  # 标记是否已应用样式表
             self._font_cache = {}  # 字体缓存
+            self._theme_revision = 0
+            self.animation_widget_limit = 200
 
             # 启动时只加载当前主题的样式（快速启动）
             self._preload_current_theme()
@@ -352,6 +362,7 @@ class Theme(QObject):
             self._apply_global_stylesheet()
             self._stylesheet_applied = True
             print(f"[主题] 主题系统初始化完成")
+        self._preload_available_themes()
 
     def _ensure_initialized(self):
         """确保主题系统已初始化（内部方法）"""
@@ -381,15 +392,23 @@ class Theme(QObject):
             self._apply_global_stylesheet()
             self._stylesheet_applied = True
 
+    def _preload_available_themes(self):
+        for theme in self._registry.list_themes():
+            if theme.name in self._preloaded_themes:
+                continue
+            try:
+                qss_loader.load_theme_stylesheet(theme)
+                self._preloaded_themes.add(theme.name)
+            except Exception:
+                pass
+
     def _preload_theme_async(self, theme_name: str, theme_config: ThemeConfig):
         """异步预加载主题样式（切换主题时调用）"""
         if theme_name in self._preloaded_themes:
-            print(f"[预加载] 主题 {theme_name} 已预加载，跳过")
             return
 
-        # 安全停止之前的预加载线程
         if self._preload_thread and self._preload_thread.isRunning():
-            self._preload_thread.stop()  # 使用安全的 stop() 方法
+            return
 
         # 创建新的预加载线程
         self._preload_thread = ThemePreloadThread(theme_name, theme_config)
@@ -422,11 +441,28 @@ class Theme(QObject):
         if cache_key in self._font_cache:
             return self._font_cache[cache_key]
 
-        fonts_cfg = self.fonts
+        # 获取尺寸
+        size_str = self.fonts.get(size_key, "14px")
+        pixel_size = int(str(size_str).replace("px", ""))
 
-        # Debug 信息
-        import sys
-        from ..utils.qt_compat import QFontDatabase
+        font = self._build_font(pixel_size, weight_key)
+        self._font_cache[cache_key] = font
+        return font
+
+    def get_font_px(self, pixel_size: int, weight_key="weight_regular") -> QFont:
+        """按显式逻辑像素创建字体（用于各组件配置中的 font_size）"""
+        pixel_size = int(pixel_size)
+        cache_key = ("px", pixel_size, weight_key)
+        if cache_key in self._font_cache:
+            return self._font_cache[cache_key]
+
+        font = self._build_font(pixel_size, weight_key)
+        self._font_cache[cache_key] = font
+        return font
+
+    def _build_font(self, pixel_size: int, weight_key: str) -> QFont:
+        """构建字体（校验字体族、映射权重）"""
+        fonts_cfg = self.fonts
 
         # 获取字体族列表
         family_str = fonts_cfg.get("family", "")
@@ -437,17 +473,12 @@ class Theme(QObject):
             families = [f.strip().strip('"') for f in family_str.split(',')]
 
         # 验证字体族是否可用
-        font_db = QFontDatabase()
-        available_families = font_db.families()
+        available_families = get_font_families()
         valid_families = [f for f in families if f in available_families]
 
         # 如果没有可用的字体，使用系统默认
         if not valid_families:
             valid_families = ["sans-serif"]
-
-        # 获取尺寸
-        size_str = fonts_cfg.get(size_key, "14px")
-        pixel_size = int(size_str.replace("px", ""))
 
         # 获取权重
         css_weight = int(fonts_cfg.get(weight_key, "400"))
@@ -459,9 +490,6 @@ class Theme(QObject):
         font.setPixelSize(pixel_size)
         font.setWeight(qt_weight)
         font.setStyleStrategy(QFont.PreferAntialias)
-
-        # 缓存字体
-        self._font_cache[cache_key] = font
         return font
 
     def _css_weight_to_qt_weight(self, css_weight: int) -> int:
@@ -520,6 +548,11 @@ class Theme(QObject):
         获取当前主题名称
         """
         return self._current_theme.name
+
+    @property
+    def theme_revision(self) -> int:
+        """当前主题版本号，每次主题或主题色变化时递增"""
+        return self._theme_revision
 
     @property
     def theme_type(self) -> ThemeType:
@@ -588,8 +621,9 @@ class Theme(QObject):
         """设置主题（优化版）
         
         优化策略：
-        1. 立即应用全局样式表（快速响应）
-        2. 后台预加载新主题样式（下次切换更快）
+        1. 简单窗口保留扫掠动画，复杂窗口直接切换
+        2. 批量关闭窗口更新后应用全局样式表和主题回调
+        3. 预加载过的主题不再启动后台线程
         
         Args:
             theme_name: 主题名称
@@ -601,34 +635,71 @@ class Theme(QObject):
         if theme is None:
             raise ValueError(f"Theme '{theme_name}' not found")
 
-        # --- 动画准备阶段 ---
+        app = QApplication.instance()
+        active_win = app.activeWindow() if app is not None else None
+        use_animation = bool(
+            animate and active_win is not None and self._should_animate(active_win)
+        )
+
         transitioner = None
-        if animate:
-            app = QApplication.instance()
-            # 找到当前活跃的主窗口作为动画目标
-            active_win = app.activeWindow()
-            if active_win:
-                transitioner = ThemeTransitioner(active_win, duration=450)
+        if use_animation:
+            transitioner = ThemeTransitioner(
+                active_win, duration=450, auto_start=False
+            )
 
         self.theme_changing.emit(theme_name)
 
-        # 1. 应用新主题（立即响应）
-        old_primary = self._current_theme.colors.primary
         self._current_theme = theme
-
         if theme_name in self._custom_primary_colors:
             primary_color = self._custom_primary_colors[theme_name]
             self._current_theme = self._current_theme.with_primary_color(primary_color)
+        self._theme_revision += 1
 
         self._settings.setValue('theme_name', theme_name)
 
-        # 2. 立即应用全局样式表（快速切换）
-        self._apply_global_stylesheet()
+        update_targets = []
+        if transitioner is None:
+            update_targets = self._visible_update_targets()
+            for widget in update_targets:
+                widget.setUpdatesEnabled(False)
 
-        # 3. 后台预加载新主题样式（异步）
-        self._preload_theme_async(theme_name, self._current_theme)
+        try:
+            self._apply_global_stylesheet()
+            self._preload_theme_async(theme_name, self._current_theme)
+            self.theme_changed.emit(theme_name)
+        finally:
+            for widget in update_targets:
+                widget.setUpdatesEnabled(True)
+                widget.update()
 
-        self.theme_changed.emit(theme_name)
+        if transitioner is not None:
+            transitioner.start()
+
+    def _should_animate(self, active_win: QWidget) -> bool:
+        limit = getattr(self, "animation_widget_limit", 200)
+        if limit <= 0:
+            return False
+        count = 1
+        for widget in active_win.findChildren(QWidget):
+            if widget.isVisible():
+                count += 1
+                if count > limit:
+                    return False
+        return True
+
+    def _visible_update_targets(self):
+        app = QApplication.instance()
+        if app is None:
+            return []
+        targets = []
+        for widget in app.topLevelWidgets():
+            if not widget.isVisible():
+                continue
+            flags = widget.windowFlags()
+            if flags & (Qt.Popup | Qt.ToolTip):
+                continue
+            targets.append(widget)
+        return targets
 
     def _apply_global_stylesheet(self):
         """应用全局样式表
@@ -683,8 +754,9 @@ class Theme(QObject):
 
         # 4. 如果当前主题被修改了，统一触发一次 UI 更新
         if changed_current:
+            self._theme_revision += 1
             self._apply_global_stylesheet_if_ready()
-            self.theme_changed.emit()
+            self.theme_changed.emit(self._current_theme.name)
 
     def register_custom_theme(self, theme_config: ThemeConfig):
         """注册自定义主题

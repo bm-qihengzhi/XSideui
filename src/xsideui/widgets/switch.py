@@ -3,20 +3,19 @@
 支持多种尺寸和颜色，自动适配主题切换。
 """
 from typing import Union
-from ..utils.qt_compat import QColor, QPainter, QPixmap, QAbstractButton, QWidget, QHBoxLayout, Qt, Signal, Property, \
-    QPropertyAnimation, QEasingCurve, QTimer
+from ..utils.qt_compat import QColor, QPainter, QAbstractButton, QWidget, QHBoxLayout, Qt, Signal, Property, \
+    QPropertyAnimation, QEasingCurve, QTimer, QRectF
+from ..utils.border import snap_rect
 
 from .label import XLabel
 from ..theme import theme_manager
 from ..xenum import XColor, XSize
-from ..i18n import XI18N
 
 # 常量
 THUMB_COLOR_ENABLED = "#f5f5f5"
 ANIMATION_DURATION = 200
 PADDING = 3
 TRACK_MARGIN = 3
-MAX_CACHE_SIZE = 50
 UPDATE_INTERVAL = 16  # ~60fps
 
 
@@ -44,29 +43,6 @@ def _parse_color(color):
     }
 
     return color_map.get(color.lower(), color)
-
-
-class XSwitchCache:
-    """全局缓存管理器（带大小限制）"""
-    _cache = {}
-
-    @classmethod
-    def get_pixmap(cls, key, draw_func):
-        """获取或创建缓存的 QPixmap"""
-        if key in cls._cache:
-            return cls._cache[key]
-
-        if len(cls._cache) >= MAX_CACHE_SIZE:
-            cls._cache.clear()
-
-        pixmap = draw_func()
-        cls._cache[key] = pixmap
-        return pixmap
-
-    @classmethod
-    def clear_cache(cls):
-        """清除所有缓存"""
-        cls._cache.clear()
 
 
 class OnlySwitch(QAbstractButton):
@@ -134,15 +110,14 @@ class OnlySwitch(QAbstractButton):
         if size in theme_manager.switch:
             self._size = size
             self._update_size()
-            XSwitchCache.clear_cache()
             self._schedule_update()
+            self.updateGeometry()
         return self
 
     def set_color(self, color):
         """设置开关颜色"""
         self._color_name = color
         self._color = _parse_color(color)
-        XSwitchCache.clear_cache()
         self._schedule_update()
         return self
 
@@ -219,59 +194,29 @@ class OnlySwitch(QAbstractButton):
         colors = self._get_colors()
         dpr = self.devicePixelRatioF()
 
-        # 绘制轨道
-        track_key = (self._size, self.isChecked(), self.isEnabled(), colors['track'], dpr)
-        track_pixmap = XSwitchCache.get_pixmap(track_key, lambda: self._create_track_pixmap(config, colors['track']))
-        track_x = (self.width() - config["track_width"]) // 2
-        p.drawPixmap(track_x, 0, track_pixmap)
+        # 直接绘制轨道，避免 pixmap 在分数 DPR 下裁切
+        track_width = float(config["track_width"])
+        track_height = float(config["height"])
+        track_x = (self.width() - track_width) / 2.0
+        track_rect = snap_rect(QRectF(track_x, 0.0, track_width, track_height), dpr)
 
-        # 绘制滑块
-        thumb_size = int((self.height() - TRACK_MARGIN * 2) * self._thumb_scale)
-        thumb_key = (self._size, self.isEnabled(), colors['thumb'], thumb_size, dpr)
-        thumb_pixmap = XSwitchCache.get_pixmap(thumb_key,
-                                               lambda: self._create_thumb_pixmap(colors['thumb'], thumb_size))
+        p.setPen(Qt.NoPen)
+        p.setBrush(QColor(colors['track']))
+        radius = track_height / 2.0
+        p.drawRoundedRect(track_rect, radius, radius)
 
-        max_thumb_x = config["track_width"] - thumb_size - PADDING * 2
+        # 直接绘制滑块（浮点尺寸/位置，hover 缩放也平滑）
+        thumb_size = (track_height - TRACK_MARGIN * 2) * self._thumb_scale
+        max_thumb_x = track_width - thumb_size - PADDING * 2
         thumb_x = track_x + PADDING + max_thumb_x * self._handle_position
-        thumb_y = (self.height() - thumb_size) / 2
-        p.drawPixmap(int(thumb_x), int(thumb_y), thumb_pixmap)
+        thumb_y = (self.height() - thumb_size) / 2.0
+        thumb_rect = snap_rect(QRectF(thumb_x, thumb_y, thumb_size, thumb_size), dpr)
 
-    def _create_track_pixmap(self, config, color):
-        """创建轨道 QPixmap"""
-        dpr = self.devicePixelRatioF()  # 获取当前屏幕缩放倍率
-        pixmap = QPixmap(int(config["track_width"] * dpr), int(config["height"] * dpr))
-        pixmap.setDevicePixelRatio(dpr)
-        pixmap.fill(Qt.transparent)
-
-        painter = QPainter(pixmap)
-        painter.setRenderHint(QPainter.Antialiasing)
-        painter.setPen(Qt.NoPen)
-        painter.setBrush(QColor(color))
-        painter.drawRoundedRect(0, 0, config["track_width"], config["height"], config["height"] / 2,
-                                config["height"] / 2)
-        painter.end()
-
-        return pixmap
-
-    def _create_thumb_pixmap(self, color, size):
-        """创建滑块 QPixmap"""
-        dpr = self.devicePixelRatioF()
-        pixmap = QPixmap(int(size * dpr), int(size * dpr))
-        pixmap.setDevicePixelRatio(dpr)
-        pixmap.fill(Qt.transparent)
-
-        painter = QPainter(pixmap)
-        painter.setRenderHint(QPainter.Antialiasing)
-        painter.setPen(Qt.NoPen)
-        painter.setBrush(QColor(color))
-        painter.drawEllipse(0, 0, size, size)
-        painter.end()
-
-        return pixmap
+        p.setBrush(QColor(colors['thumb']))
+        p.drawEllipse(thumb_rect)
 
     def _on_theme_changed(self):
         """处理主题变化事件"""
-        XSwitchCache.clear_cache()
         self._color = _parse_color(self._color_name)
         self._update_size()
         self.update()
@@ -310,6 +255,7 @@ class XSwitch(QWidget):
         self._text_on_key = text_on
         self._text_off_key = text_off
         self._text_position = text_position.lower()
+        self._size = _parse_enum_value(size, XSize)
 
         # 初始化内部组件
         self.switch = OnlySwitch(checked=checked, color=color, size=size)
@@ -318,17 +264,36 @@ class XSwitch(QWidget):
 
         # 布局处理
         self.main_layout = QHBoxLayout(self)
-        self.main_layout.addWidget(self.switch)
-        self.main_layout.addWidget(self.label)
         self.main_layout.setContentsMargins(0, 0, 0, 0)
         self.main_layout.setSpacing(8)
 
         # 根据位置参数决定添加顺序
         self._setup_layout()
+        self._update_size()
 
-        XI18N.language_changed.connect(self._update_label_text)
+        # XLabel 自身会在 LanguageChange 时重译当前 On/Off 文案，
+        # 这里不再连接 XI18N 单例信号，避免控件销毁时残留跨对象连接。
         self.switch.clicked.connect(self._on_switch_clicked)
         theme_manager.theme_changed.connect(self._on_theme_changed)
+
+    def _update_size(self):
+        """同步行高、标签字体，并让轨道在行内垂直居中"""
+        config = theme_manager.switch.get(self._size)
+        if not config:
+            return
+
+        row_height = int(config.get("row_height", config["height"]))
+        font_size = int(config.get("font_size", 14))
+
+        self.setFixedHeight(row_height)
+        self.label.set_font_size(font_size)
+        self.label.set_weight(500)
+        self.label.set_color(
+            theme_manager.colors.text_1 if self.isEnabled() else theme_manager.colors.text_disabled
+        )
+        self.main_layout.setAlignment(self.switch, Qt.AlignVCenter)
+        self.main_layout.setAlignment(self.label, Qt.AlignVCenter)
+        self.updateGeometry()
 
     def _setup_layout(self):
         """根据文字位置配置布局顺序"""
@@ -340,14 +305,14 @@ class XSwitch(QWidget):
 
         if self._text_position == "left":
             # 文字在左：Label -> Switch
-            self.main_layout.addWidget(self.label)
-            self.main_layout.addWidget(self.switch)
+            self.main_layout.addWidget(self.label, 0, Qt.AlignVCenter)
+            self.main_layout.addWidget(self.switch, 0, Qt.AlignVCenter)
             # 文字右对齐，靠近开关
             self.label.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
         else:
             # 文字在右：Switch -> Label (默认)
-            self.main_layout.addWidget(self.switch)
-            self.main_layout.addWidget(self.label)
+            self.main_layout.addWidget(self.switch, 0, Qt.AlignVCenter)
+            self.main_layout.addWidget(self.label, 0, Qt.AlignVCenter)
             # 文字左对齐
             self.label.setAlignment(Qt.AlignLeft | Qt.AlignVCenter)
 
@@ -397,12 +362,15 @@ class XSwitch(QWidget):
         super().setEnabled(enabled)
         self.switch.setEnabled(enabled)
         self.label.setEnabled(enabled)
+        self._update_size()
 
     def set_size(self, size):
         """设置尺寸"""
         size = _parse_enum_value(size, XSize)
         if size in theme_manager.switch:
+            self._size = size
             self.switch.set_size(size)
+            self._update_size()
         return self
 
     def set_color(self, color):
@@ -414,3 +382,4 @@ class XSwitch(QWidget):
     def _on_theme_changed(self, theme_name):
         """处理主题变化事件"""
         self.label.update()
+        self._update_size()

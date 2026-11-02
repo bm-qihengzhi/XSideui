@@ -5,6 +5,7 @@
 
 from typing import Union
 from ..utils.qt_compat import QSpinBox, QDoubleSpinBox, Qt, QTimer
+from ..utils.border import install_input_border
 from .xarrowbutton import XArrowButton
 from .. import IconName
 from ..theme import theme_manager
@@ -80,6 +81,8 @@ class XSpinBoxBase:
 
         self._up_btn.raise_()
         self._down_btn.raise_()
+        if hasattr(self, '_border_overlay'):
+            self._border_overlay.raise_()
 
         # 必须设置边距，否则输入框文字会和按钮重叠
         self.setContentsMargins(0, 0, btn_width, 0)
@@ -112,6 +115,9 @@ class XSpinBoxBase:
         """处理主题变化事件"""
         self._up_btn.update()
         self._down_btn.update()
+
+    def _install_border_overlay(self):
+        self._border_overlay = install_input_border(self)
 
 
 class XSpinBox(QSpinBox, XSpinBoxBase):
@@ -169,6 +175,7 @@ class XSpinBox(QSpinBox, XSpinBoxBase):
 
         self._init_buttons()
         self._update_style()
+        self._install_border_overlay()
         theme_manager.theme_changed.connect(self._on_theme_changed)
 
     def resizeEvent(self, event):
@@ -238,6 +245,7 @@ class XDoubleSpinBox(QDoubleSpinBox, XSpinBoxBase):
 
         self._init_buttons()
         self._update_style()
+        self._install_border_overlay()
         theme_manager.theme_changed.connect(self._on_theme_changed)
 
     def resizeEvent(self, event):

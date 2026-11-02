@@ -460,12 +460,11 @@ class XImage(QFrame):
     def _draw_state_icon(self, painter: QPainter, rect, dpr: float, color: XColor):
         """绘制状态图标"""
         icon_size = max(24, min(rect.width(), rect.height()) // 3)
-        icon_pixmap = XIcon(
+        icon_pixmap = XIcon.get(
             IconName.IMAGE_ERROR,
             color=color,
-            size=int(icon_size * dpr)
-        ).pixmap()
-        icon_pixmap.setDevicePixelRatio(dpr)
+            size=icon_size
+        ).pixmap(dpr=dpr)
 
         icon_dpr = icon_pixmap.devicePixelRatioF()
         if icon_dpr <= 0:

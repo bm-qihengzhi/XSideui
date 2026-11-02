@@ -1,7 +1,7 @@
 /* 时间编辑框组件 */
 QTimeEdit#xqtimeedit {
     background-color: {bg_2};
-    border: 1px solid {border};
+    border: 1px solid transparent;
     border-radius: {radius_m};
     color: {text_1};
     font-family: {font_family};
@@ -41,16 +41,16 @@ QTimeEdit#xqtimeedit[componentSize="mini"] {
 }
 
 QTimeEdit#xqtimeedit:hover {
-    border-color: {text_2};
+    border-color: transparent;
 }
 
 QTimeEdit#xqtimeedit:focus {
-    border-color: {primary};
+    border-color: transparent;
 }
 
 QTimeEdit#xqtimeedit:disabled {
     background-color: {bg_2};
-    border-color: {border};
+    border-color: transparent;
     color: {text_disabled};
 }
 
@@ -64,19 +64,20 @@ QTimeEdit#xqtimeedit::down-button {
 }
 
 /* 自定义箭头按钮 */
-QPushButton {
+QTimeEdit#xqtimeedit QPushButton {
     border: none;
     background-color: transparent;
 }
 
-QPushButton:hover {
+QTimeEdit#xqtimeedit QPushButton:hover {
     background-color: {fill_alpha_2};
 }
 
-QPushButton:pressed {
+QTimeEdit#xqtimeedit QPushButton:pressed {
     background-color: {fill_alpha_3};
 }
 
-QPushButton:disabled {
+QTimeEdit#xqtimeedit QPushButton:disabled {
     background-color: transparent;
 }
+

@@ -5,12 +5,8 @@ QWidget#xcard-base {
 
 QWidget#xcard-container {
     background: {bg_1};
-    border: 1px solid {border};
+    border: 1px solid transparent;
     border-radius: {radius_m};
-}
-
-QWidget#xcard-container:hover {
-    border-color: {transparent};
 }
 
 
@@ -28,6 +24,8 @@ QWidget#xcard-shadow:hover {
 QWidget#xcard-header {
     background: {fill_alpha_1};
     border: none;
+    border-top-left-radius: {radius_m};
+    border-top-right-radius: {radius_m};
 }
 
 QWidget#xcard-header-shadow {

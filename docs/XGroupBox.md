@@ -4,7 +4,7 @@
 
 ## 示例
 
-![XGroupBox示例](./images/XGroupBox.png "XGroupBox示例")
+> 截图待补充。
 
 ## 导入
 

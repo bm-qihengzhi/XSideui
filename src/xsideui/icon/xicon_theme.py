@@ -39,7 +39,12 @@ class XIconThemeAdapter(QObject):
     def _init(self):
         self._current_theme = "light"
         self._connected = False
+        self._revision = 0
         self.connect_to_theme_manager()
+
+    @property
+    def revision(self) -> int:
+        return self._revision
 
     def resolve_color(self, color: Union[str, XColor], theme_aware: bool = True) -> str:
         """统一颜色解析
@@ -118,6 +123,7 @@ class XIconThemeAdapter(QObject):
     def _on_theme_changed(self, theme: str):
         """主题切换时的回调"""
         self._current_theme = theme
+        self._revision += 1
         xicon_cache.set_theme(theme)
         self.theme_changed.emit(theme)
 

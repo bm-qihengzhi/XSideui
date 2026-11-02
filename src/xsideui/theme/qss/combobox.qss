@@ -1,7 +1,7 @@
 /* 下拉框组件 */
 QComboBox#xcombobox {
     background-color: {bg_2};
-    border: 1px solid {border};
+    border: 1px solid transparent;
     border-radius: {radius_m};
     color: {text_1};
     font-family: {font_family};
@@ -43,18 +43,18 @@ QComboBox#xcombobox[componentSize="mini"] {
 }
 
 QComboBox#xcombobox:hover {
-    border-color: {text_2};
+    border-color: transparent;
 }
 
 QComboBox#xcombobox:focus {
-    border-color: {primary};
+    border-color: transparent;
 }
 
 
 
 QComboBox#xcombobox:disabled {
     background-color: {bg_2};
-    border-color: {border};
+    border-color: transparent;
     color: {text_disabled};
 }
 

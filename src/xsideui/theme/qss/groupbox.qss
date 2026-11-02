@@ -3,7 +3,7 @@ QGroupBox#xgroupbox {
     font-size: {font_size_m};
     color: {text_1};
     background-color: transparent;
-    border: 1px solid {border};
+    border: 1px solid transparent;
     border-radius: {radius_m};
     margin-top: 0.5em;
     padding: 11px 11px;
@@ -18,6 +18,6 @@ QGroupBox#xgroupbox::title {
 
 QGroupBox#xgroupbox:disabled {
     color: {text_3};
-    border-color: {border};
+    border-color: transparent;
     background-color: {bg_2};
 }

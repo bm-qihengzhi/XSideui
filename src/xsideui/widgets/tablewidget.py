@@ -2,12 +2,27 @@ from enum import Enum
 from typing import Union
 
 from ..utils.qt_compat import (Qt, QTableWidget, QTableWidgetItem, QHeaderView, QAbstractItemView,
-                               QWidget, QVBoxLayout, QEvent)
+                               QWidget, QVBoxLayout, QEvent, QPainter, QRect, QCursor, QModelIndex)
 from .label import XLabel
 from ..i18n import XI18N, tr
 from .image import XImage
 from ..icon import XIcon, IconName
 from ..xenum import XColor
+from ..theme import theme_manager
+from ..utils.border import alpha_color
+
+
+class _RowHoverOverlay(QWidget):
+    def __init__(self, parent):
+        super().__init__(parent)
+        self.setAttribute(Qt.WA_TransparentForMouseEvents)
+        self.setAttribute(Qt.WA_NoSystemBackground)
+        self.setFocusPolicy(Qt.NoFocus)
+        self.hide()
+
+    def paintEvent(self, event):
+        painter = QPainter(self)
+        painter.fillRect(self.rect(), alpha_color(theme_manager.colors.fill, 0.1))
 
 
 class XTableWidget(QTableWidget):
@@ -42,12 +57,105 @@ class XTableWidget(QTableWidget):
         self._i18n_header_keys = headers
         self.default_alignment = alignment
         self._init_ui(style, row_height)
+        if headers:
+            self.setColumnCount(len(headers))
         self._init_empty_state()
+        self._init_hover_overlay()
         self.retranslateUi()
         if column_widths:
             self._init_column_widths(column_widths)
         self.set_alignment(alignment)
         self._update_empty_state()
+
+    def _init_hover_overlay(self):
+        self._hover_row = -1
+        self._hover_overlay = _RowHoverOverlay(self.viewport())
+        self.viewport().setMouseTracking(True)
+        self.viewport().installEventFilter(self)
+        self.verticalScrollBar().valueChanged.connect(self._refresh_hover_from_cursor)
+        self.horizontalScrollBar().valueChanged.connect(self._refresh_hover_from_cursor)
+        self.horizontalHeader().sectionResized.connect(self._update_hover_overlay)
+        self.verticalHeader().sectionResized.connect(self._update_hover_overlay)
+        self.itemSelectionChanged.connect(self._update_hover_overlay)
+        theme_manager.theme_changed.connect(self._update_hover_overlay)
+
+    def _row_hover_rect(self, row: int) -> QRect:
+        if row < 0 or row >= self.rowCount():
+            return QRect()
+        viewport_rect = self.viewport().rect()
+        top = self.rowViewportPosition(row)
+        bottom = top + self.rowHeight(row) - 1
+        y1 = max(viewport_rect.top(), top)
+        y2 = min(viewport_rect.bottom(), bottom)
+        if y2 < y1:
+            return QRect()
+
+        left = viewport_rect.right() + 1
+        right = viewport_rect.left() - 1
+        for col in range(self.columnCount()):
+            if self.isColumnHidden(col):
+                continue
+            rect = self.visualRect(self.model().index(row, col))
+            if not rect.isValid() or rect.isNull():
+                continue
+            left = min(left, rect.left())
+            right = max(right, rect.right())
+        if right < left:
+            return QRect()
+        x1 = max(viewport_rect.left(), left)
+        x2 = min(viewport_rect.right(), right)
+        if x2 < x1:
+            return QRect()
+        return QRect(x1, y1, x2 - x1 + 1, y2 - y1 + 1)
+
+    def _set_hover_row(self, row: int, force: bool = False):
+        if row < 0 or row >= self.rowCount():
+            row = -1
+        if row == self._hover_row and not force:
+            return
+        self._hover_row = row
+        self._update_hover_overlay()
+
+    def _refresh_hover_from_cursor(self, *args):
+        if not hasattr(self, "_hover_overlay"):
+            return
+        pos = self.viewport().mapFromGlobal(QCursor.pos())
+        if self.viewport().rect().contains(pos):
+            row = self.rowAt(pos.y())
+        else:
+            row = -1
+        self._set_hover_row(row, force=True)
+
+    def _update_hover_overlay(self, *args):
+        if not hasattr(self, "_hover_overlay"):
+            return
+        row = getattr(self, "_hover_row", -1)
+        if row < 0 or row >= self.rowCount():
+            self._hover_overlay.hide()
+            return
+        model = self.selectionModel()
+        if model is not None and model.isRowSelected(row, QModelIndex()):
+            self._hover_overlay.hide()
+            return
+        rect = self._row_hover_rect(row)
+        if rect.isEmpty():
+            self._hover_overlay.hide()
+            return
+        self._hover_overlay.setGeometry(rect)
+        self._hover_overlay.raise_()
+        self._hover_overlay.show()
+        self._hover_overlay.update()
+
+    def eventFilter(self, obj, event):
+        if obj is self.viewport():
+            event_type = event.type()
+            if event_type in (QEvent.MouseMove, QEvent.Enter):
+                self._set_hover_row(self.rowAt(event.pos().y()))
+            elif event_type in (QEvent.Leave, QEvent.Hide):
+                self._set_hover_row(-1)
+            elif event_type == QEvent.Resize:
+                self._refresh_hover_from_cursor()
+        return super().eventFilter(obj, event)
 
     def _get_style_value(self, style: Union[Style, str]) -> str:
         """获取样式值，支持枚举和字符串
@@ -81,31 +189,45 @@ class XTableWidget(QTableWidget):
 
     def _init_empty_state(self):
         """初始化空状态"""
-        self._empty_widget = QWidget(self)
+        self._empty_widget = QWidget(self.viewport())
         self._empty_widget.setVisible(False)
         self._empty_widget.setObjectName("table-empty-widget")
+        self._empty_widget.setAttribute(Qt.WA_TransparentForMouseEvents, True)
+        self._empty_widget.setGeometry(self.viewport().rect())
 
         layout = QVBoxLayout(self._empty_widget)
         layout.setSpacing(20)
         layout.setAlignment(Qt.AlignCenter)
 
+        self._empty_icon = XImage(
+            source=XIcon.get(name=IconName.EMOTION_HAPPY, color=XColor.TERTIARY, size=32).pixmap(),
+            min_size=32)
+        self._empty_icon.setAttribute(Qt.WA_TransparentForMouseEvents, True)
         self._empty_label = XLabel(tr("Empty Data"))
+        self._empty_label.setAttribute(Qt.WA_TransparentForMouseEvents, True)
+
         layout.addStretch()
-        layout.addWidget(
-            XImage(source=XIcon.get(name=IconName.EMOTION_HAPPY, color=XColor.TERTIARY, size=32).pixmap(),
-                   min_size=32))
+        layout.addWidget(self._empty_icon)
         layout.addWidget(self._empty_label)
         layout.addStretch()
 
-    def _update_empty_state(self):
+        model = self.model()
+        model.rowsInserted.connect(self._update_empty_state)
+        model.rowsRemoved.connect(self._update_empty_state)
+        model.modelReset.connect(self._update_empty_state)
+        self._update_empty_state()
+
+    def _update_empty_state(self, *args):
         """更新空状态显示"""
-        is_empty = self.rowCount() == 0
-        self._empty_widget.setVisible(is_empty)
+        self._empty_widget.setVisible(self.rowCount() == 0)
+        if hasattr(self, "_hover_overlay"):
+            self._update_hover_overlay()
 
     def resizeEvent(self, event):
         """重写 resizeEvent，调整空状态器位置"""
         super().resizeEvent(event)
         self._empty_widget.setGeometry(self.viewport().rect())
+        self._refresh_hover_from_cursor()
 
     def setRowCount(self, rows: int):
         """重写 setRowCount，更新空状态"""

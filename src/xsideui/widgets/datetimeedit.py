@@ -4,6 +4,7 @@
 
 from typing import Union
 from ..utils.qt_compat import QDateTimeEdit, QDateTime, QDate, QTime
+from ..utils.border import install_input_border
 from ..icon import IconName
 from ..theme import theme_manager
 from ..xenum import XSize
@@ -37,6 +38,7 @@ class XDateTimeEdit(QDateTimeEdit):
         self._update_style()
 
         theme_manager.theme_changed.connect(self._on_theme_changed)
+        self._border_overlay = install_input_border(self)
 
     def _parse_size(self, size: Union[XSize, str]) -> str:
         if isinstance(size, XSize):
@@ -86,6 +88,8 @@ class XDateTimeEdit(QDateTimeEdit):
         self._down_btn.move(self.width() - btn_width, btn_height)
         self._up_btn.raise_()
         self._down_btn.raise_()
+        if hasattr(self, '_border_overlay'):
+            self._border_overlay.raise_()
         self.setContentsMargins(0, 0, btn_width, 0)
 
     def resizeEvent(self, event):
@@ -108,3 +112,4 @@ class XDateTimeEdit(QDateTimeEdit):
     def _on_theme_changed(self, theme_name):
         self._up_btn.update()
         self._down_btn.update()
+

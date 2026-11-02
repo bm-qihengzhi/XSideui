@@ -1,7 +1,7 @@
 /* 基础背景与圆角 */
 QFrame#xcollapse-container {
     background-color: {bg_1};
-    border: 1px solid {border};
+    border: 1px solid transparent;
     border-radius: 6px;
 }
 

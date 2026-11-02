@@ -85,7 +85,7 @@ class XNavTreeDelegate(QStyledItemDelegate):
         # 绘制图标
         if icon_name:
             color = theme_manager.colors.primary if is_selected else theme_manager.colors.text_1
-            icon = XIcon(name=icon_name, color=color, size=self.tree.icon_size).icon()
+            icon = XIcon.get(name=icon_name, color=color, size=self.tree.icon_size).icon()
             if icon:
                 icon_x = bg_rect.x() + 12 + indent_val
                 icon_y = bg_rect.y() + (bg_rect.height() - self.tree.icon_size) / 2
@@ -102,7 +102,7 @@ class XNavTreeDelegate(QStyledItemDelegate):
             arrow_icon_name = IconName.DOWN if is_expanded else IconName.RIGHT
             arrow_color = theme_manager.colors.primary if (is_hovered or is_selected) else theme_manager.colors.text_1
             arrow_size = 12
-            q_arrow_icon = XIcon(name=arrow_icon_name, color=arrow_color, size=arrow_size).icon()
+            q_arrow_icon = XIcon.get(name=arrow_icon_name, color=arrow_color, size=arrow_size).icon()
 
             if q_arrow_icon:
                 ax = bg_rect.right() - arrow_size - 8

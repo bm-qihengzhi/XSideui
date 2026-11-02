@@ -2,6 +2,17 @@ QLabel {
     font-family: {font_family};
 }
 
+QLabel#label-h1,
+QLabel#label-h2,
+QLabel#label-h3,
+QLabel#label-h4,
+QLabel#label-body,
+QLabel#label-caption,
+QLabel#label-secondary,
+QLabel#label-disabled {
+    letter-spacing: 0.3px;
+}
+
 QLabel#label-h1 {
     font-size: {font_size_xxl};
     font-weight: {font_weight_heavy};

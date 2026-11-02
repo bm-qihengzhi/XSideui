@@ -1,6 +1,7 @@
 
 from typing import Union
 from ..utils.qt_compat import (QLineEdit, QAction, Signal, QIcon, Qt, QEvent)
+from ..utils.border import XBorderOverlay, theme_radius
 from ..icon import XIcon, IconName
 from ..xenum import XColor, XSize, XInputStatus
 from ..theme import theme_manager
@@ -48,6 +49,8 @@ class XLineEdit(QLineEdit):
         self._show_password = show_password
         self._password_visible = False
         self._status = status
+        self._ime_composing = False
+        self._size_value = "default"
 
         self.setObjectName("xlineedit")
         self.setAttribute(Qt.WA_MacShowFocusRect, False)
@@ -67,6 +70,39 @@ class XLineEdit(QLineEdit):
 
         theme_manager.theme_changed.connect(self._on_theme_changed)
         self.retranslateUi()
+        self._border_overlay = XBorderOverlay(
+            self,
+            radius=lambda: theme_radius(self._radius_key()),
+            color=self._border_color,
+        )
+
+    def _radius_key(self) -> str:
+        return {"large": "l", "default": "m", "small": "s", "mini": "s"}.get(
+            self._size_value, "m"
+        )
+
+    def _border_color(self):
+        if str(self.property("no-border")).lower() == "true":
+            return None
+        color_value = self.property("color")
+        if color_value == "error":
+            return theme_manager.colors.danger
+        if color_value == "success":
+            return theme_manager.colors.success
+        if self.isReadOnly():
+            return theme_manager.colors.text_disabled
+        if not self.isEnabled():
+            return theme_manager.colors.border
+        if self.hasFocus():
+            return theme_manager.colors.primary
+        if self.underMouse():
+            return theme_manager.colors.text_2
+        return theme_manager.colors.border
+
+    def setReadOnly(self, read_only: bool):
+        super().setReadOnly(read_only)
+        if hasattr(self, '_border_overlay'):
+            self._border_overlay.update()
     def _on_theme_changed(self):
         """主题切换时，重新刷新所有内部图标"""
         # 刷新前缀
@@ -119,19 +155,19 @@ class XLineEdit(QLineEdit):
     def _update_action_icons(self):
         """更新内置动作（清除、密码）的图标"""
         # 更新清除图标
-        self._clear_action.setIcon(XIcon(IconName.CLOSE).icon())
+        self._clear_action.setIcon(XIcon.get(IconName.CLOSE, color=XColor.SECONDARY).icon())
         # 更新密码图标
         icon_color = XColor.PRIMARY if self._password_visible else XColor.SECONDARY
         name = IconName.EYE_ON if self._password_visible else IconName.EYE_OFF
-        self._password_action.setIcon(XIcon(name, color=icon_color).icon())
+        self._password_action.setIcon(XIcon.get(name, color=icon_color).icon())
 
     def _setup_actions(self):
         """Initialize actions 初始化动作"""
-        self._clear_action = QAction(XIcon(IconName.CLOSE).icon(), "", self)
+        self._clear_action = QAction(XIcon.get(IconName.CLOSE, color=XColor.SECONDARY).icon(), "", self)
         self._clear_action.triggered.connect(self.clear)
         self._clear_action.setVisible(False)
 
-        self._password_action = QAction(XIcon(IconName.EYE_OFF).icon(), "", self)
+        self._password_action = QAction(XIcon.get(IconName.EYE_OFF, color=XColor.SECONDARY).icon(), "", self)
         self._password_action.triggered.connect(self._toggle_password_visible)
 
         self.textChanged.connect(self._update_clear_button)
@@ -142,6 +178,7 @@ class XLineEdit(QLineEdit):
             size = size.value
         elif size not in ["large", "default", "small", "mini"]:
             size = "default"
+        self._size_value = size
         self.setProperty("input-size", size)
         self.style().unpolish(self)
         self.style().polish(self)
@@ -254,9 +291,6 @@ class XLineEdit(QLineEdit):
         if self.property("color") == status_value:
             return self
 
-        if self.inputMethodQuery(Qt.ImMicroFocus):
-            pass
-
         # 移除已有的状态图标
         if hasattr(self, '_status_icon'):
             self.removeAction(self._status_icon)
@@ -271,7 +305,7 @@ class XLineEdit(QLineEdit):
                 icon_color = XColor.DANGER if status_value == 'error' else XColor.SUCCESS
 
                 # 创建并添加图标动作
-                action = QAction(XIcon(icon_name, color=icon_color).icon(), "", self)
+                action = QAction(XIcon.get(icon_name, color=icon_color).icon(), "", self)
                 self._status_icon = action
                 self.addAction(action, QLineEdit.LeadingPosition)
 
@@ -301,11 +335,18 @@ class XLineEdit(QLineEdit):
 
         # 增加判断：只有显隐状态发生切换时才操作
         if self._clear_action.isVisible() != should_visible:
-            # 如果正在输入拼音，尽量延迟切换，直到用户空格上屏
-            if self.inputMethodQuery(Qt.ImMicroFocus) and should_visible:
+            # 拼音输入组合期间不切换，避免清空按钮闪烁
+            if self._ime_composing and should_visible:
                 return
 
             self._clear_action.setVisible(should_visible)
+
+    def inputMethodEvent(self, event):
+        """跟踪输入法组合状态，提交后再更新清空按钮"""
+        self._ime_composing = bool(event.preeditString())
+        super().inputMethodEvent(event)
+        if not self._ime_composing:
+            self._update_clear_button(self.text())
 
 
 
@@ -315,4 +356,5 @@ class XLineEdit(QLineEdit):
         self.setEchoMode(QLineEdit.Normal if self._password_visible else QLineEdit.Password)
 
         icon_color = XColor.PRIMARY if self._password_visible else XColor.SECONDARY
-        self._password_action.setIcon(XIcon(IconName.EYE_ON).with_color(icon_color).icon() if self._password_visible else XIcon(IconName.EYE_OFF).with_color(icon_color).icon() )
+        icon_name = IconName.EYE_ON if self._password_visible else IconName.EYE_OFF
+        self._password_action.setIcon(XIcon.get(icon_name, color=icon_color).icon())

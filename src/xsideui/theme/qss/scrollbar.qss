@@ -1,0 +1,69 @@
+/* 全局滚动条样式（极细风格） */
+
+QScrollBar:vertical {
+    background: transparent;
+    width: 6px;
+    margin: 0px;
+    padding: 0px;
+    border: none;
+}
+
+QScrollBar::handle:vertical {
+    background: {text_1_alpha_2};
+    border-radius: {radius_s};
+    min-height: 30px;
+}
+
+QScrollBar::handle:vertical:hover {
+    background: {text_1_alpha_3};
+}
+
+QScrollBar::handle:vertical:pressed {
+    background: {text_1_alpha_8};
+}
+
+QScrollBar::add-line:vertical,
+QScrollBar::sub-line:vertical {
+    height: 0px;
+    background: none;
+    border: none;
+}
+
+QScrollBar::add-page:vertical,
+QScrollBar::sub-page:vertical {
+    background: none;
+}
+
+QScrollBar:horizontal {
+    background: transparent;
+    height: 6px;
+    margin: 0px;
+    padding: 0px;
+    border: none;
+}
+
+QScrollBar::handle:horizontal {
+    background: {text_1_alpha_2};
+    border-radius: {radius_s};
+    min-width: 30px;
+}
+
+QScrollBar::handle:horizontal:hover {
+    background: {text_1_alpha_3};
+}
+
+QScrollBar::handle:horizontal:pressed {
+    background: {text_1_alpha_8};
+}
+
+QScrollBar::add-line:horizontal,
+QScrollBar::sub-line:horizontal {
+    width: 0px;
+    background: none;
+    border: none;
+}
+
+QScrollBar::add-page:horizontal,
+QScrollBar::sub-page:horizontal {
+    background: none;
+}

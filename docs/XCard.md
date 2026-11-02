@@ -160,4 +160,5 @@ card.addWidget(XPushButton("清空"), target=CardPosition.HEADER)
 - ✅ 支持链式调用
 - ✅ 自动适配主题切换
 - ✅ 支持点击事件
+- ✅ 可点击卡片 hover 时边框加深；普通卡片边框保持不变
 - ✅ 分组卡片自动添加分隔线

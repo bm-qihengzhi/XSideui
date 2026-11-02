@@ -1,6 +1,6 @@
 QLineEdit#xlineedit {
     background-color: {bg_2};
-    border: 1px solid {border};
+    border: 1px solid transparent;
     border-radius: {radius_m};
     color: {text_1};
     font-family: {font_family};
@@ -39,47 +39,47 @@ QLineEdit#xlineedit[input-size="mini"] {
 }
 
 QLineEdit#xlineedit:hover {
-    border-color: {text_2};
+    border-color: transparent;
 }
 
 QLineEdit#xlineedit:focus {
-    border-color: {primary};
+    border-color: transparent;
 }
 
 QLineEdit#xlineedit:disabled {
     background-color: {bg_2};
     color: {text_disabled};
-    border-color: {border};
+    border-color: transparent;
 }
 
 QLineEdit#xlineedit[readOnly="true"] {
     background-color: {bg_2};
     color: {text_3};
-    border-color: {text_disabled};
+    border-color: transparent;
 }
 
 QLineEdit#xlineedit[color="error"] {
-    border-color: {danger};
+    border-color: transparent;
 }
 
 QLineEdit#xlineedit[color="error"]:focus {
-    border-color: {danger};
+    border-color: transparent;
 }
 
 QLineEdit#xlineedit[color="error"]:hover {
-    border-color: {danger};
+    border-color: transparent;
 }
 
 QLineEdit#xlineedit[color="success"] {
-    border-color: {success};
+    border-color: transparent;
 }
 
 QLineEdit#xlineedit[color="success"]:focus {
-    border-color: {success};
+    border-color: transparent;
 }
 
 QLineEdit#xlineedit[color="success"]:hover {
-    border-color: {success};
+    border-color: transparent;
 }
 
 QLineEdit#xlineedit[no-border="true"] {
@@ -101,3 +101,4 @@ QLineEdit#xlineedit QToolButton:hover {
 QLineEdit#xlineedit QToolButton:pressed {
     background: {text_1_alpha_2};
 }
+

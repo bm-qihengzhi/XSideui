@@ -25,7 +25,7 @@ QPushButton#xpagination-page-btn:hover {
 QPushButton#xpagination-page-btn:checked {
     background: {primary};
     color: #ffffff;
-    border-color: {primary};
+    border-color: transparent;
 }
 
 QPushButton#xpagination-page-btn:disabled {

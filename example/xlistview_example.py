@@ -54,7 +54,7 @@ class XListViewDemo(XWidget):
 
         from src.xsideui import XCheckBox
         self.check_alternating = XCheckBox("交替行颜色")
-        self.check_alternating.stateChanged.connect(self._toggle_alternating)
+        self.check_alternating.toggled.connect(self._toggle_alternating)
         options_layout.addWidget(self.check_alternating)
 
         from src.xsideui import XComboBox
@@ -92,10 +92,9 @@ class XListViewDemo(XWidget):
         self.list_view.setModel(model)
         self.list_view.set_icon_size(20)
 
-    def _toggle_alternating(self, state):
+    def _toggle_alternating(self, enabled):
         """切换交替行颜色"""
-        enabled = state == Qt.Checked
-        self.list_view.set_alternating_row_colors(enabled)
+        self.list_view.set_alternating_row_colors(bool(enabled))
 
     def _change_selection_mode(self, index):
         """改变选择模式"""

@@ -4,14 +4,14 @@
 """
 from typing import Union
 
-from ..utils.qt_compat import QColor, QPainter, QPen, QPixmap, QFontMetrics, Qt, Signal, QRectF, QPointF, QSize, \
+from ..utils.qt_compat import QColor, QPainter, QPainterPath, QFontMetrics, Qt, Signal, QRectF, QSize, \
     QTimer, QRadioButton, QEvent
+from ..utils.border import snap_width, snap_rect
 from ..theme.theme import theme_manager
 from ..xenum import XColor, XSize
 from ..i18n import XI18N
 
 # 常量
-MAX_CACHE_SIZE = 50
 UPDATE_INTERVAL = 16  # ~60fps
 
 
@@ -39,29 +39,6 @@ def _parse_color(color):
     }
 
     return color_map.get(str(color).lower(), color)
-
-
-class XRadioButtonCache:
-    """全局缓存管理器（带大小限制）"""
-    _cache = {}
-
-    @classmethod
-    def get_pixmap(cls, key, draw_func):
-        """获取或创建缓存的 QPixmap"""
-        if key in cls._cache:
-            return cls._cache[key]
-
-        if len(cls._cache) >= MAX_CACHE_SIZE:
-            cls._cache.clear()
-
-        pixmap = draw_func()
-        cls._cache[key] = pixmap
-        return pixmap
-
-    @classmethod
-    def clear_cache(cls):
-        """清除所有缓存"""
-        cls._cache.clear()
 
 
 class XRadioButton(QRadioButton):
@@ -118,7 +95,7 @@ class XRadioButton(QRadioButton):
             return
 
         self.setFixedHeight(config['height'])
-        font = theme_manager.get_font(config['font_size'], "weight_medium")
+        font = theme_manager.get_font_px(config['font_size'], "weight_medium")
         self.setFont(font)
 
     def _get_size_config(self):
@@ -135,15 +112,14 @@ class XRadioButton(QRadioButton):
         if size in theme_manager.radio:
             self._size = size
             self._update_size()
-            XRadioButtonCache.clear_cache()
             self._schedule_update()
+            self.updateGeometry()
         return self
 
     def set_color(self, color):
         """设置单选按钮颜色"""
         self._color_name = color
         self._color = _parse_color(color)
-        XRadioButtonCache.clear_cache()
         self._schedule_update()
         return self
 
@@ -249,75 +225,49 @@ class XRadioButton(QRadioButton):
 
         colors = self._get_colors()
         config = self._get_size_config()
+        dpr = self.devicePixelRatioF()
 
         # 计算文本位置
         margin, spacing = 4, 8
-        text_left = margin + (config['radius'] * 2) + spacing
+        diameter = float(config['radius']) * 2.0
+        text_left = margin + diameter + spacing
 
         # 绘制文本
-        painter.setPen(QColor(theme_manager.colors.text_1))
         painter.setFont(self.font())
+        painter.setPen(QColor(colors['text']))
         painter.drawText(
             QRectF(text_left, 0, self.width() - text_left, self.height()),
             Qt.AlignLeft | Qt.AlignVCenter,
             self.text()
         )
 
-        # 绘制单选按钮（使用缓存）
-        radio_key = (self._size, self.isChecked(), self.isEnabled(), self._is_hover,
-                    self._is_pressed, colors['border'], colors['dot'],self.devicePixelRatioF())
-        pixmap = XRadioButtonCache.get_pixmap(
-            radio_key,
-            lambda: self._create_radio_pixmap(config, colors)
+        # 直接绘制单选圆环与内点，避免 pixmap 在分数 DPR 下裁切
+        box = snap_rect(QRectF(
+            float(margin),
+            (self.height() - diameter) / 2.0,
+            diameter,
+            diameter,
+        ), dpr)
+        center = box.center()
+
+        # 用填充环绘制圆环，避免描边在圆角处的 AA 厚度差异
+        border_width = snap_width(float(config.get('border_width', 2)), dpr)
+        outer = QPainterPath()
+        outer.addEllipse(box)
+        inner = QPainterPath()
+        inner.addEllipse(
+            box.adjusted(border_width, border_width, -border_width, -border_width)
         )
+        painter.setPen(Qt.NoPen)
+        painter.fillPath(outer.subtracted(inner), QColor(colors['border']))
 
-        # 居中绘制 Pixmap
-        pw, ph = pixmap.width() / pixmap.devicePixelRatio(), pixmap.height() / pixmap.devicePixelRatio()
-        px = margin - (pw - config['radius'] * 2) / 2
-        py = (self.height() - ph) / 2
-        painter.drawPixmap(QRectF(px, py, pw, ph), pixmap, QRectF(pixmap.rect()))
-
-    def _create_radio_pixmap(self, config, colors):
-        """创建高清、不裁剪的单选按钮 Pixmap
-
-        特性：
-        - 支持高分屏（Retina/4K）
-        - 使用抗锯齿
-        - 内圆半径为外圆半径的 50%
-        - 按下时内圆缩放 85%
-        """
-        radius = config['radius']
-        draw_margin = 4
-        total_size = (radius + draw_margin) * 2
-
-        # 支持高分屏
-        dpr = self.devicePixelRatioF()
-        pixmap = QPixmap(total_size * dpr, total_size * dpr)
-        pixmap.setDevicePixelRatio(dpr)
-        pixmap.fill(Qt.transparent)
-
-        painter = QPainter(pixmap)
-        painter.setRenderHint(QPainter.Antialiasing)
-        center = QPointF(total_size / 2, total_size / 2)
-
-        # 绘制外圆
-        pen = QPen(QColor(colors['border']))
-        pen.setWidthF(2)
-        painter.setPen(pen)
-        painter.setBrush(Qt.NoBrush)
-        painter.drawEllipse(center, radius - 0.5, radius - 0.5)
-
-        # 绘制内点（Checked 状态）
         if self.isChecked() and colors['dot']:
             painter.setPen(Qt.NoPen)
             painter.setBrush(QColor(colors['dot']))
-            dot_r = radius * 0.5
+            dot_radius = float(config.get('inner_radius', config['radius'] * 0.5))
             if self._is_pressed:
-                dot_r *= 0.85
-            painter.drawEllipse(center, dot_r, dot_r)
-
-        painter.end()
-        return pixmap
+                dot_radius *= 0.85
+            painter.drawEllipse(center, dot_radius, dot_radius)
 
     def sizeHint(self):
         """返回建议的尺寸"""
@@ -332,7 +282,6 @@ class XRadioButton(QRadioButton):
 
     def _on_theme_changed(self, theme_name):
         """处理主题变化事件"""
-        XRadioButtonCache.clear_cache()
         self._color = _parse_color(self._color_name)
         self._update_size()
         self.update()

@@ -18,7 +18,7 @@ class DemoDialog(XDialog):
     def _init_ui(self):
         self.set_title("XDialog示例")
         self.set_logo(r'..\resources\logo.png')
-        self.resize(800, 600)
+        self.resize(600, 400)
 
         content_widget = QWidget()
         self.addWidget(content_widget)

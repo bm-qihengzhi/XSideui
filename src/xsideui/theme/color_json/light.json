@@ -87,29 +87,29 @@
   "radio": {
     "large": {
       "height": 40,
-      "radius": 10,
-      "inner_radius": 5,
+      "radius": 12,
+      "inner_radius": 6,
       "font_size": 15,
       "border_width": 2
     },
     "default": {
       "height": 32,
-      "radius": 8,
-      "inner_radius": 4,
+      "radius": 10,
+      "inner_radius": 5,
       "font_size": 14,
       "border_width": 2
     },
     "small": {
       "height": 24,
-      "radius": 7,
-      "inner_radius": 3.5,
+      "radius": 8,
+      "inner_radius": 4,
       "font_size": 12,
       "border_width": 1.5
     },
     "mini": {
       "height": 22,
-      "radius": 6,
-      "inner_radius": 3,
+      "radius": 7,
+      "inner_radius": 3.5,
       "font_size": 11,
       "border_width": 1.5
     }
@@ -119,47 +119,59 @@
       "height": 40,
       "box_size": 24,
       "check_size": 14,
-      "font_size": 15
+      "font_size": 15,
+      "border_width": 2
     },
     "default": {
       "height": 32,
       "box_size": 20,
       "check_size": 12,
-      "font_size": 14
+      "font_size": 14,
+      "border_width": 2
     },
     "small": {
       "height": 24,
       "box_size": 16,
       "check_size": 10,
-      "font_size": 12
+      "font_size": 12,
+      "border_width": 1.5
     },
     "mini": {
       "height": 22,
       "box_size": 14,
       "check_size": 9,
-      "font_size": 11
+      "font_size": 11,
+      "border_width": 1.5
     }
   },
   "switch": {
     "large": {
       "width": 50,
-      "height": 28,
-      "track_width": 48
+      "height": 24,
+      "track_width": 48,
+      "row_height": 40,
+      "font_size": 15
     },
     "default": {
       "width": 42,
-      "height": 24,
-      "track_width": 40
+      "height": 20,
+      "track_width": 40,
+      "row_height": 32,
+      "font_size": 14
     },
     "small": {
       "width": 34,
-      "height": 20,
-      "track_width": 32
+      "height": 16,
+      "track_width": 32,
+      "row_height": 24,
+      "font_size": 12
     },
     "mini": {
       "width": 26,
-      "height": 16,
-      "track_width": 24
+      "height": 14,
+      "track_width": 24,
+      "row_height": 22,
+      "font_size": 11
     }
   }
 }

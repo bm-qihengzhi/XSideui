@@ -1,6 +1,8 @@
 from typing import Tuple
 
 from ..utils.qt_compat import (Qt, Signal, QIntValidator, QWidget, QHBoxLayout, QPushButton)
+from ..utils.border import XBorderOverlay, theme_radius
+from ..theme import theme_manager
 from ..xenum import XSize, XButtonVariant, XColor
 from .label import XLabel
 from .lineedit import XLineEdit
@@ -240,6 +242,12 @@ class XPagination(QWidget):
         btn.setCheckable(True)
         btn.setChecked(page == self._current_page)
         btn.clicked.connect(lambda: self._on_page_clicked(page))
+        btn._border_overlay = XBorderOverlay(
+            btn,
+            radius=lambda: theme_radius("s"),
+            color=lambda b=btn: theme_manager.colors.primary if b.isChecked() else None,
+        )
+        btn.toggled.connect(btn._border_overlay.update)
         self.page_buttons.append(btn)
         self.layout().insertWidget(self.layout().indexOf(self.next_btn), btn)
 
