@@ -29,8 +29,8 @@
 ### 快速开始
 
 ```python
-from src.xsideui.widgets import XPushButton
-from src.xsideui.widgets import XButtonVariant, XColor, XSize
+from xsideui import XPushButton
+from xsideui import XButtonVariant, XColor, XSize
 
 # 基础按钮
 button = XPushButton("点击我")
@@ -139,8 +139,8 @@ button.set_variant("outlined").set_color("success").set_x_icon("check")
 ### 快速开始
 
 ```python
-from src.xsideui.widgets import XPushButton, XPushButtonGroup
-from src.xsideui.widgets import XColor
+from xsideui import XPushButton, XPushButtonGroup
+from xsideui import XColor
 
 # 创建按钮组
 group = XPushButtonGroup()
@@ -219,8 +219,8 @@ group.clear()
 ### 快速开始
 
 ```python
-from src.xsideui.widgets import XPushButtonDropdown
-from src.xsideui.widgets import XColor
+from xsideui import XPushButtonDropdown
+from xsideui import XColor
 
 # 创建下拉按钮
 dropdown = XPushButtonDropdown(

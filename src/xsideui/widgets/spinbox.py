@@ -6,6 +6,7 @@
 from typing import Union
 from ..utils.qt_compat import QSpinBox, QDoubleSpinBox, Qt, QTimer
 from ..utils.border import install_input_border
+from ..utils.background import BackgroundMixin
 from .xarrowbutton import XArrowButton
 from .. import IconName
 from ..theme import theme_manager
@@ -120,7 +121,7 @@ class XSpinBoxBase:
         self._border_overlay = install_input_border(self)
 
 
-class XSpinBox(QSpinBox, XSpinBoxBase):
+class XSpinBox(QSpinBox, XSpinBoxBase, BackgroundMixin):
     """带步进按钮的整数输入框"""
 
     def __init__(
@@ -132,7 +133,8 @@ class XSpinBox(QSpinBox, XSpinBoxBase):
             prefix: str = "",
             suffix: str = "",
             size: Union[XSize, str] = XSize.DEFAULT,
-            parent=None
+            parent=None,
+            background=None
     ):
         """
         初始化整数输入框
@@ -176,6 +178,7 @@ class XSpinBox(QSpinBox, XSpinBoxBase):
         self._init_buttons()
         self._update_style()
         self._install_border_overlay()
+        self._init_background(background, self, "QSpinBox#xspinbox")
         theme_manager.theme_changed.connect(self._on_theme_changed)
 
     def resizeEvent(self, event):
@@ -187,7 +190,7 @@ class XSpinBox(QSpinBox, XSpinBoxBase):
         self._update_button_positions()
 
 
-class XDoubleSpinBox(QDoubleSpinBox, XSpinBoxBase):
+class XDoubleSpinBox(QDoubleSpinBox, XSpinBoxBase, BackgroundMixin):
     """带步进按钮的小数输入框"""
 
     def __init__(
@@ -200,7 +203,8 @@ class XDoubleSpinBox(QDoubleSpinBox, XSpinBoxBase):
             prefix: str = "",
             suffix: str = "",
             size: Union[XSize, str] = XSize.DEFAULT,
-            parent=None
+            parent=None,
+            background=None
     ):
         """
         初始化小数输入框
@@ -246,6 +250,7 @@ class XDoubleSpinBox(QDoubleSpinBox, XSpinBoxBase):
         self._init_buttons()
         self._update_style()
         self._install_border_overlay()
+        self._init_background(background, self, "QDoubleSpinBox#xspinbox")
         theme_manager.theme_changed.connect(self._on_theme_changed)
 
     def resizeEvent(self, event):

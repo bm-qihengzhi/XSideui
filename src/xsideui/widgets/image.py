@@ -1,11 +1,14 @@
 """图片组件，支持多种适应模式、懒加载和缓存"""
+import os
+from collections import OrderedDict
 from enum import Enum
 from typing import Optional, Union
 
 
-from ..utils.qt_compat import QFrame, QAction, QFileDialog, QApplication, QPixmap, QPainter, QSize, QImage, QPainterPath, Qt, Signal, QTimer, QRectF, QVariantAnimation
+from ..utils.qt_compat import QFrame, QAction, QFileDialog, QApplication, QPixmap, QPainter, QSize, QImage, QPainterPath, Qt, Signal, QTimer, QRectF, QPointF, QColor, exec_dialog, exec_menu, mouse_global_pos, mouse_pos, QVariantAnimation
 
 from .menu import XMenu
+from ..i18n import tr, XI18N
 from ..theme import theme_manager
 from ..icon import IconName
 from ..xenum import XColor
@@ -76,6 +79,8 @@ class XImage(QFrame):
         self._cached_target_size = None
         self._cached_dpr = 1.0
         self._check_timer: Optional[QTimer] = None
+        self._connected_handle = None
+        self._press_pos = None
 
         self._resize_timer = QTimer(self)
         self._resize_timer.setSingleShot(True)
@@ -83,11 +88,8 @@ class XImage(QFrame):
 
         self._connect_theme_changed()
 
-        if lazy:
-            self._check_timer = QTimer(self)
-            self._check_timer.timeout.connect(self._check_visibility)
-            self._check_timer.start(500)
-        elif source:
+        # 懒加载定时器按需创建：只有真正显示且未加载时才轮询
+        if not lazy and source:
             self.load_image()
 
     def _parse_fit(self, fit: Union['XImage.FitMode', str]) -> str:
@@ -102,12 +104,14 @@ class XImage(QFrame):
 
     def _on_theme_changed(self, theme_name):
         """处理主题变化"""
-        self._scaled_pixmap = None
         self.update()
 
-    def _get_theme_colors(self):
-        """获取主题颜色"""
-        return theme_manager.colors
+    def _on_screen_changed(self, *args):
+        """屏幕或 DPR 变化时重新生成缩放图"""
+        self._cached_dpr = -1.0
+        self._scaled_pixmap = None
+        self._update_scaled_pixmap()
+        self.update()
 
     def _get_border_radius(self):
         """获取圆角半径"""
@@ -118,8 +122,11 @@ class XImage(QFrame):
         return 8
 
     def _show_placeholder(self):
-        """显示占位图"""
-        self._error = False
+        """显示占位图。
+
+        不主动清除错误状态：调用方（set_source / 刷新）负责重置 `_error`，
+        避免 showEvent 把已发生的加载失败悄悄抹掉。
+        """
         self._loaded = False
         self._loading = False
         self._scaled_pixmap = None
@@ -127,23 +134,55 @@ class XImage(QFrame):
 
     def _show_error(self):
         """显示错误状态"""
+        if self._error:
+            return
         self._error = True
         self._loading = False
         self._scaled_pixmap = None
         self.update()
+        self.error.emit()
+
+    def _ensure_check_timer(self) -> QTimer:
+        """按需创建懒加载轮询定时器。"""
+        if self._check_timer is None:
+            self._check_timer = QTimer(self)
+            self._check_timer.timeout.connect(self._check_visibility)
+        return self._check_timer
+
+    def _start_check_timer(self):
+        timer = self._ensure_check_timer()
+        if not timer.isActive():
+            timer.start(500)
+
+    def _stop_check_timer(self):
+        if self._check_timer is not None and self._check_timer.isActive():
+            self._check_timer.stop()
 
     def _check_visibility(self):
         """检查可见性，懒加载图片"""
-        if not self._loaded and not self._loading and not self._error and self.isVisible():
-            if self._check_timer:
-                self._check_timer.stop()
+        if self._loaded or self._loading or self._error:
+            self._stop_check_timer()
+            return
+        if self.isVisible() and not self.visibleRegion().isEmpty():
+            self._stop_check_timer()
             self.load_image()
 
     def mousePressEvent(self, event):
-        """鼠标点击事件"""
-        if event.button() == Qt.LeftButton:
-            self.clicked.emit()
+        """记录按下位置，点击在释放时判定，避免拖动误触发。"""
+        self._press_pos = mouse_pos(event) if event.button() == Qt.LeftButton else None
         super().mousePressEvent(event)
+
+    def mouseReleaseEvent(self, event):
+        """左键在按下位置附近释放才算点击。"""
+        press_pos = self._press_pos
+        self._press_pos = None
+        if (event.button() == Qt.LeftButton and press_pos is not None
+                and self.rect().contains(mouse_pos(event))):
+            threshold = QApplication.startDragDistance()
+            delta = mouse_pos(event) - press_pos
+            if abs(delta.x()) <= threshold and abs(delta.y()) <= threshold:
+                self.clicked.emit()
+        super().mouseReleaseEvent(event)
 
     def contextMenuEvent(self, event):
         """右键菜单事件"""
@@ -152,21 +191,21 @@ class XImage(QFrame):
 
         menu = XMenu(self)
 
-        save_action = QAction("保存图片", self)
+        save_action = QAction(XI18N.x_tr(tr("Save Image")), self)
         save_action.triggered.connect(self._save_image)
         menu.addAction(save_action)
 
-        copy_action = QAction("复制图片", self)
+        copy_action = QAction(XI18N.x_tr(tr("Copy Image")), self)
         copy_action.triggered.connect(self._copy_image)
         menu.addAction(copy_action)
 
         menu.addSeparator()
 
-        refresh_action = QAction("刷新", self)
+        refresh_action = QAction(XI18N.x_tr(tr("Refresh")), self)
         refresh_action.triggered.connect(self._refresh_image)
         menu.addAction(refresh_action)
 
-        menu.exec_(event.globalPos())
+        exec_menu(menu, mouse_global_pos(event))
 
     def _save_image(self):
         """保存图片到文件"""
@@ -176,10 +215,12 @@ class XImage(QFrame):
         dialog = QFileDialog(self)
         dialog.setWindowModality(Qt.WindowModal)
         dialog.setAcceptMode(QFileDialog.AcceptSave)
-        dialog.setWindowTitle("保存图片")
-        dialog.setNameFilter("PNG 文件 (*.png);;JPEG 文件 (*.jpg);;所有文件 (*.*)")
+        dialog.setWindowTitle(XI18N.x_tr(tr("Save Image")))
+        dialog.setNameFilter(
+            XI18N.x_tr(tr("Images (*.png *.jpg);;All Files (*)"))
+        )
 
-        if dialog.exec_():
+        if exec_dialog(dialog):
             paths = dialog.selectedFiles()
             if paths:
                 self._original_pixmap.save(paths[0])
@@ -195,6 +236,8 @@ class XImage(QFrame):
     def _refresh_image(self):
         """刷新图片"""
         if self._source:
+            if isinstance(self._source, str) and not self._source.startswith('data:image/'):
+                _remove_cached_image(self._source)
             self._loaded = False
             self._loading = False
             self._error = False
@@ -270,7 +313,6 @@ class XImage(QFrame):
             print(f"Error loading image: {e}")
             self._loading = False
             self._show_error()
-            self.error.emit()
 
     def _finish_loading(self):
         """完成加载，播放淡入动画"""
@@ -281,12 +323,27 @@ class XImage(QFrame):
 
         self.updateGeometry()
 
+        # 换图/刷新时旧动画必须停掉并释放，否则多个动画会同时改写 _opacity
+        previous = getattr(self, "_anim", None)
+        if previous is not None:
+            previous.stop()
+            previous.deleteLater()
+
+        self._opacity = 0.0
         self._anim = QVariantAnimation(self)
         self._anim.setDuration(300)
         self._anim.setStartValue(0.0)
         self._anim.setEndValue(1.0)
         self._anim.valueChanged.connect(self._on_opacity_changed)
+        self._anim.finished.connect(self._on_fade_finished)
         self._anim.start()
+
+    def _on_fade_finished(self):
+        """淡入结束：释放动画对象，避免挂在控件下累积。"""
+        anim = getattr(self, "_anim", None)
+        self._anim = None
+        if anim is not None:
+            anim.deleteLater()
 
     def _on_opacity_changed(self, value):
         """透明度变化回调"""
@@ -375,12 +432,15 @@ class XImage(QFrame):
 
     def paintEvent(self, event):
         """绘制事件"""
+        dpr = self.devicePixelRatioF()
+        if self._loaded and abs(dpr - self._cached_dpr) >= 0.01:
+            self._update_scaled_pixmap()
+
         painter = QPainter(self)
         painter.setRenderHint(QPainter.Antialiasing)
+        painter.setRenderHint(QPainter.SmoothPixmapTransform, True)
 
         rect = self.rect()
-        dpr = self.devicePixelRatioF()
-        colors = self._get_theme_colors()
         radius = self._get_border_radius()
 
         path = QPainterPath()
@@ -458,7 +518,7 @@ class XImage(QFrame):
             return logical_pixmap_size.scaled(container_size, Qt.KeepAspectRatio)
 
     def _draw_state_icon(self, painter: QPainter, rect, dpr: float, color: XColor):
-        """绘制状态图标"""
+        """绘制状态图标与备用文本"""
         icon_size = max(24, min(rect.width(), rect.height()) // 3)
         icon_pixmap = XIcon.get(
             IconName.IMAGE_ERROR,
@@ -469,12 +529,18 @@ class XImage(QFrame):
         icon_dpr = icon_pixmap.devicePixelRatioF()
         if icon_dpr <= 0:
             icon_dpr = dpr
-        icon_rect = self._center_rect(
-            icon_pixmap.size() / icon_dpr,
-            rect.size()
-        )
+        icon_logical_size = icon_pixmap.size() / icon_dpr
+        icon_rect = self._center_rect(icon_logical_size, rect.size())
+        if self._alt:
+            icon_rect.moveCenter(QPointF(rect.center().x(), rect.center().y() - 12))
         source_rect = QRectF(0, 0, icon_pixmap.width(), icon_pixmap.height())
         painter.drawPixmap(icon_rect, icon_pixmap, source_rect)
+
+        if self._alt:
+            painter.setFont(theme_manager.get_font("size_s", "weight_regular"))
+            painter.setPen(theme_manager.semantic_qcolor("text.secondary"))
+            text_rect = QRectF(rect.left() + 8, icon_rect.bottom() + 6, rect.width() - 16, rect.height())
+            painter.drawText(text_rect, Qt.AlignHCenter | Qt.AlignTop, self._alt)
 
     def _center_rect(self, size, container_size) -> QRectF:
         """计算居中矩形"""
@@ -485,10 +551,27 @@ class XImage(QFrame):
     def showEvent(self, event):
         """显示事件"""
         super().showEvent(event)
-        if not self._loaded and not self._loading:
+        # 窗口句柄可能变化（重设父窗口 / 重建窗口），按句柄比对重连
+        handle = self.window().windowHandle() if self.window() is not None else None
+        if handle is not self._connected_handle:
+            if self._connected_handle is not None:
+                try:
+                    self._connected_handle.screenChanged.disconnect(self._on_screen_changed)
+                except (RuntimeError, TypeError):
+                    pass
+            if handle is not None:
+                handle.screenChanged.connect(self._on_screen_changed)
+            self._connected_handle = handle
+        if not self._loaded and not self._loading and not self._error:
             self._show_placeholder()
-            if self._lazy and self._source and self._check_timer and not self._check_timer.isActive():
+            if self._lazy and self._source:
+                self._start_check_timer()
                 self._check_visibility()
+
+    def hideEvent(self, event):
+        """隐藏后停止懒加载轮询，避免不可见组件持续轮询。"""
+        self._stop_check_timer()
+        super().hideEvent(event)
 
     def resizeEvent(self, event):
         """尺寸变化事件"""
@@ -499,8 +582,14 @@ class XImage(QFrame):
 
     def closeEvent(self, event):
         """关闭事件"""
-        if self._check_timer:
-            self._check_timer.stop()
+        anim = getattr(self, "_anim", None)
+        if anim is not None:
+            anim.stop()
+            anim.deleteLater()
+            self._anim = None
+
+        self._stop_check_timer()
+        if self._check_timer is not None:
             self._check_timer.deleteLater()
             self._check_timer = None
 
@@ -521,7 +610,13 @@ class XImage(QFrame):
         self._original_pixmap = None
 
         if source:
-            self.load_image()
+            if self._lazy and not (self.isVisible() and not self.visibleRegion().isEmpty()):
+                self._show_placeholder()
+                # 隐藏组件不轮询，等 showEvent 再启动
+                if self.isVisible():
+                    self._start_check_timer()
+            else:
+                self.load_image()
         else:
             self._show_placeholder()
 
@@ -537,20 +632,78 @@ class XImage(QFrame):
             self.update()
 
 
-_image_cache = {}
+_IMAGE_CACHE_MAX = 128
+_IMAGE_CACHE_MAX_BYTES = 64 * 1024 * 1024
+_image_cache = OrderedDict()
+_image_cache_bytes = 0
 
 
-def _cache_image(path: str, pixmap: QPixmap):
-    """缓存图片"""
-    _image_cache[path] = pixmap
+def _file_signature(path: str):
+    """文件签名（修改时间 + 大小），用于判断缓存是否过期。"""
+    try:
+        stat = os.stat(path)
+    except (OSError, TypeError, ValueError):
+        return None
+    return (stat.st_mtime_ns, stat.st_size)
+
+
+def _pixmap_bytes(pixmap: QPixmap) -> int:
+    """估算 pixmap 占用的字节数（按 32 位/像素或实际深度）。"""
+    if pixmap is None or pixmap.isNull():
+        return 0
+    depth = pixmap.depth() or 32
+    return int(pixmap.width()) * int(pixmap.height()) * max(1, depth // 8)
+
+
+def _drop_entry(path: str):
+    global _image_cache_bytes
+    entry = _image_cache.pop(path, None)
+    if entry is not None:
+        _image_cache_bytes -= _pixmap_bytes(entry[1])
+
+
+def _trim_cache():
+    global _image_cache_bytes
+    # 至少保留最新一条，避免单张大图把自己挤掉
+    while len(_image_cache) > _IMAGE_CACHE_MAX and len(_image_cache) > 1:
+        _, (_, oldest) = _image_cache.popitem(last=False)
+        _image_cache_bytes -= _pixmap_bytes(oldest)
+    while _image_cache_bytes > _IMAGE_CACHE_MAX_BYTES and len(_image_cache) > 1:
+        _, (_, oldest) = _image_cache.popitem(last=False)
+        _image_cache_bytes -= _pixmap_bytes(oldest)
+
+
+def _cache_image(path: str, pixmap: QPixmap, signature=None):
+    """缓存图片，同时记录文件签名；按条数和总字节数淘汰。"""
+    global _image_cache_bytes
+    if signature is None:
+        signature = _file_signature(path)
+    _drop_entry(path)
+    _image_cache[path] = (signature, pixmap)
+    _image_cache_bytes += _pixmap_bytes(pixmap)
+    _trim_cache()
 
 
 def _get_cached_image(path: str) -> Optional[QPixmap]:
-    """获取缓存的图片"""
-    return _image_cache.get(path)
+    """获取缓存的图片；文件已变更时丢弃旧缓存。"""
+    entry = _image_cache.get(path)
+    if entry is None:
+        return None
+    signature, pixmap = entry
+    if signature is not None and signature != _file_signature(path):
+        _drop_entry(path)
+        return None
+    _image_cache.move_to_end(path)
+    return pixmap
+
+
+def _remove_cached_image(path: str):
+    """移除单个图片缓存"""
+    _drop_entry(path)
 
 
 def clear_image_cache():
     """清除图片缓存"""
-    global _image_cache
+    global _image_cache_bytes
     _image_cache.clear()
+    _image_cache_bytes = 0

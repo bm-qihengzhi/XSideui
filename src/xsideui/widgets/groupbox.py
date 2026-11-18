@@ -2,14 +2,16 @@ from ..utils.qt_compat import QGroupBox, Qt, QEvent, QStyle, QStyleOptionGroupBo
 from ..utils.border import XBorderOverlay, theme_radius
 from ..theme import theme_manager
 from ..i18n import XI18N
+from ..utils.background import BackgroundMixin
 
-class XGroupBox(QGroupBox):
+class XGroupBox(QGroupBox, BackgroundMixin):
     """组框组件"""
     
     def __init__(
         self,
         title: str = "",
-        parent=None
+        parent=None,
+        background=None
     ):
         """初始化分组框组件。
 
@@ -25,23 +27,37 @@ class XGroupBox(QGroupBox):
         self._border_overlay = XBorderOverlay(
             self,
             radius=theme_radius("m"),
-            color=lambda: theme_manager.colors.border,
+            color=lambda: theme_manager.color("border.default"),
             gap=self._border_gap,
+            top_inset=self._border_top_inset,
         )
+        self._init_background(background, self, "QGroupBox#xgroupbox")
 
-    def _border_gap(self):
-        """标题区域在边框上留出的缺口"""
+    def _title_rect(self):
         try:
             option = QStyleOptionGroupBox()
             self.initStyleOption(option)
-            rect = self.style().subControlRect(
+            return self.style().subControlRect(
                 QStyle.CC_GroupBox, option, QStyle.SC_GroupBoxLabel, self
             )
-            if rect.isValid():
-                return QRectF(rect.adjusted(-4, -2, 4, 2))
         except Exception:
-            pass
+            return None
+
+    def _border_gap(self):
+        """标题区域在边框上留出的缺口"""
+        rect = self._title_rect()
+        if rect is not None and rect.isValid():
+            return QRectF(rect.adjusted(-4, -2, 4, 2))
         return None
+
+    def _border_top_inset(self):
+        """让顶边穿过标题文字中心，避免标题整体落在边线下方"""
+        if not self.title():
+            return 0
+        rect = self._title_rect()
+        if rect is not None and rect.isValid():
+            return rect.center().y()
+        return 0
 
     def retranslateUi(self):
         """当语言切换或文本更新时调用"""

@@ -10,7 +10,7 @@
 ## 导入
 
 ```python
-from xsideui import XIcon, IconName, get_icon, get_pixmap, XColor, XSize
+from xsideui import XIcon, IconName, XColor, XSize
 ```
 
 ## XIcon 组件
@@ -22,7 +22,7 @@ from xsideui import XIcon, IconName, get_icon, get_pixmap, XColor, XSize
 | `name` | str / IconName | None | 图标名称 |
 | `parent` | QWidget | None | 父组件 |
 | `size` | int / XSize | None | 图标尺寸 |
-| `color` | str / XColor | XColor.SECONDARY | 图标颜色 |
+| `color` | str / XColor | XColor.TEXT_PRIMARY | 图标颜色，默认使用当前主题正文色 |
 | `theme_aware` | bool | True | 是否启用主题感知 |
 | `rotation` | float | 0 | 旋转角度（0-360） |
 | `flip_h` | bool | False | 是否水平翻转 |
@@ -62,18 +62,51 @@ from xsideui import XIcon, IconName, get_icon, get_pixmap, XColor, XSize
 | `with_small()` | 链式设置小尺寸 | self |
 | `with_large()` | 链式设置大尺寸 | self |
 | `with_default()` | 链式设置默认尺寸 | self |
-| `pixmap(dpr=None)` | 获取指定 DPR 的 QPixmap；未指定时使用当前屏幕 DPR | QPixmap |
-| `icon()` | 获取包含多 DPR 变体的 QIcon | QIcon |
+| `pixmap(dpr=None, target=None)` | 获取指定 DPR 的 QPixmap；可按目标控件/窗口/屏幕推断 DPR | QPixmap |
+| `icon()` | 获取跟随主题的 live QIcon，颜色和 DPR 在绘制时解析 | QIcon |
+
+## 默认颜色
+
+`XIcon()`、`XIcon.get()` 和 `reset()` 默认使用 `XColor.TEXT_PRIMARY`：
+
+- 浅色模式：`#484B4F`
+- 深色模式：`#A8ABB2`
+
+主题切换后会自动重新解析颜色。需要次要图标时传 `XColor.SECONDARY`，需要强调颜色时传 `XColor.PRIMARY`。
+
+## 主题与图标生命周期
+
+`icon()` 返回的是 live QIcon：
+
+```python
+item.setIcon(XIcon.get(IconName.FILE_ADD).icon())
+```
+
+主题切换后，Qt 重绘时会通过 `XIconThemeEngine` 重新解析颜色，不需要组件再次 `setIcon()`。QIcon 的 Normal / Active / Selected / Disabled 状态也可以映射到不同图标 token。
+
+`pixmap()` 仍然返回静态快照；QLabel、`XImage` 或自绘 QPixmap 场景需要自行在主题切换后刷新。
+
+普通用户传入的 `QIcon`、`QPixmap` 和文件路径图标同样是静态资源。
 
 ## 高 DPI
 
-`icon()` 会预生成常见 DPI 变体，并合并当前所有屏幕的实际 DPR：
+`icon()` 的 live engine 会在绘制时按目标 DPR 生成位图，不需要预生成多尺寸 QIcon。
 
-```text
-1.0, 1.25, 1.5, 1.75, 2.0, 2.25, 2.5, 2.75, 3.0, 3.5, 4.0
+需要直接绘制 QPixmap 时，优先传入目标控件，让组件按实际所在屏幕生成：
+
+```python
+pixmap = XIcon.get(IconName.SETTING, size=24).pixmap(target=self)
 ```
 
-这样可以覆盖 Windows 常见的 125% / 150% / 200% / 225% / 250% / 300% 缩放。需要精确控制时使用 `pixmap(dpr=...)`。
+也可以显式指定 DPR：
+
+```python
+pixmap = XIcon.get(IconName.SETTING, size=24).pixmap(dpr=self.devicePixelRatioF())
+```
+
+未传 `dpr` 和 `target` 时，按光标所在屏幕推断；不会固定使用主屏。
+
+### preload_icons(names, sizes=None, colors=None, theme_aware=True)
 
 预加载图标到缓存。
 
@@ -107,7 +140,7 @@ from xsideui import XIcon, IconName, get_icon, get_pixmap, XColor, XSize
 icon = XIcon.get(IconName.SETTING, size=24, color=XColor.PRIMARY).icon()
 pixmap = XIcon.get(IconName.SETTING, size=24, color=XColor.PRIMARY).pixmap()
 btn.setIcon(icon)
-label.setIcon(pixmap)
+label.setPixmap(pixmap)
 # 链式调用
 icon = XIcon.get(IconName.CHECK).with_size(32).with_color(XColor.SUCCESS).icon()
 
@@ -157,7 +190,8 @@ print(f"共有 {len(all_names)} 个图标")
 - ✅ 图标名称枚举
 - ✅ 快捷函数
 - ✅ 内部缓存（XIcon.get()）
-- ✅ QIcon 对象DPI 适配
+- ✅ live QIcon 按绘制时 DPR 解析
+- ✅ 多屏 100% / 125% DPR 自适应
 
 ## 鸣谢
 

@@ -21,7 +21,7 @@ from xsideui import XSlider
 | `minimum` | int | `0` | 最小值 |
 | `maximum` | int | `100` | 最大值 |
 | `step` | int | `1` | 步长 |
-| `color` | XColor 或 str | `None` | 滑块颜色（XColor 枚举或字符串） |
+| `color` | XColor 或 str | `XColor.PRIMARY` | 滑块颜色（XColor 枚举或字符串） |
 | `groove_height` | int | `6` | 轨道高度（像素） |
 | `show_tooltip` | bool | `True` | 是否显示值提示 |
 | `parent` | QWidget | `None` | 父组件 |

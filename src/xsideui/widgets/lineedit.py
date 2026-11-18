@@ -1,14 +1,15 @@
 
 from typing import Union
 from ..utils.qt_compat import (QLineEdit, QAction, Signal, QIcon, Qt, QEvent)
-from ..utils.border import XBorderOverlay, theme_radius
+from ..utils.background import BackgroundMixin
+from ..utils.border import XBorderOverlay, input_state_color, theme_radius
 from ..icon import XIcon, IconName
 from ..xenum import XColor, XSize, XInputStatus
 from ..theme import theme_manager
 from ..i18n import XI18N
 
 
-class XLineEdit(QLineEdit):
+class XLineEdit(QLineEdit, BackgroundMixin):
     """输入框组件"""
 
     iconClicked = Signal(str)
@@ -22,7 +23,9 @@ class XLineEdit(QLineEdit):
             prefix_icon: Union[str, IconName] = None,
             suffix_icon: Union[str, IconName] = None,
             status: Union[XInputStatus, str] = None,
-            parent=None
+            parent=None,
+            border_visible: bool = True,
+            background=None
     ):
         """初始化输入框组件。
 
@@ -36,6 +39,7 @@ class XLineEdit(QLineEdit):
                 suffix_icon: 后缀图标。显示在内容右侧，清空按钮/密码切换按钮左侧。
                 status: 输入框状态。如 'error', 'warning', 'success'，影响边框和背景色。
                 parent: 父级组件。
+                border_visible: 是否显示输入框边框。
             """
         super().__init__(parent)
 
@@ -51,8 +55,10 @@ class XLineEdit(QLineEdit):
         self._status = status
         self._ime_composing = False
         self._size_value = "default"
+        self._show_border = bool(border_visible)
 
         self.setObjectName("xlineedit")
+        self.setProperty("no-border", str(not self._show_border).lower())
         self.setAttribute(Qt.WA_MacShowFocusRect, False)
         self._setup_actions()
         self.set_size(size)
@@ -75,6 +81,7 @@ class XLineEdit(QLineEdit):
             radius=lambda: theme_radius(self._radius_key()),
             color=self._border_color,
         )
+        self._init_background(background, self, "QLineEdit#xlineedit")
 
     def _radius_key(self) -> str:
         return {"large": "l", "default": "m", "small": "s", "mini": "s"}.get(
@@ -82,27 +89,36 @@ class XLineEdit(QLineEdit):
         )
 
     def _border_color(self):
-        if str(self.property("no-border")).lower() == "true":
+        if not self._show_border or str(self.property("no-border")).lower() == "true":
             return None
         color_value = self.property("color")
         if color_value == "error":
-            return theme_manager.colors.danger
+            return theme_manager.color("danger")
         if color_value == "success":
-            return theme_manager.colors.success
+            return theme_manager.color("success")
         if self.isReadOnly():
-            return theme_manager.colors.text_disabled
-        if not self.isEnabled():
-            return theme_manager.colors.border
-        if self.hasFocus():
-            return theme_manager.colors.primary
-        if self.underMouse():
-            return theme_manager.colors.text_2
-        return theme_manager.colors.border
+            return theme_manager.semantic_color("border.disabled", theme_manager.color("border.default"))
+        return input_state_color(self)
 
     def setReadOnly(self, read_only: bool):
         super().setReadOnly(read_only)
         if hasattr(self, '_border_overlay'):
             self._border_overlay.update()
+
+    def set_border_visible(self, visible: bool) -> 'XLineEdit':
+        """设置是否显示边框"""
+        self._show_border = bool(visible)
+        self.setProperty("no-border", str(not self._show_border).lower())
+        self.style().unpolish(self)
+        self.style().polish(self)
+        if hasattr(self, '_border_overlay'):
+            self._border_overlay.update()
+        self.update()
+        return self
+
+    def border_visible(self) -> bool:
+        """获取边框显示状态"""
+        return self._show_border
     def _on_theme_changed(self):
         """主题切换时，重新刷新所有内部图标"""
         # 刷新前缀
@@ -152,22 +168,28 @@ class XLineEdit(QLineEdit):
             self._suffix_icon = action
             self.addAction(action, QLineEdit.TrailingPosition)
 
+    def _secondary_icon_color(self) -> str:
+        return theme_manager.semantic_color("icon.secondary", theme_manager.color("text.secondary"))
+
+    def _active_icon_color(self) -> str:
+        return theme_manager.semantic_color("icon.active", theme_manager.color("primary"))
+
     def _update_action_icons(self):
         """更新内置动作（清除、密码）的图标"""
         # 更新清除图标
-        self._clear_action.setIcon(XIcon.get(IconName.CLOSE, color=XColor.SECONDARY).icon())
+        self._clear_action.setIcon(XIcon.get(IconName.CLOSE, color=self._secondary_icon_color()).icon())
         # 更新密码图标
-        icon_color = XColor.PRIMARY if self._password_visible else XColor.SECONDARY
+        icon_color = self._active_icon_color() if self._password_visible else self._secondary_icon_color()
         name = IconName.EYE_ON if self._password_visible else IconName.EYE_OFF
         self._password_action.setIcon(XIcon.get(name, color=icon_color).icon())
 
     def _setup_actions(self):
         """Initialize actions 初始化动作"""
-        self._clear_action = QAction(XIcon.get(IconName.CLOSE, color=XColor.SECONDARY).icon(), "", self)
+        self._clear_action = QAction(XIcon.get(IconName.CLOSE, color=self._secondary_icon_color()).icon(), "", self)
         self._clear_action.triggered.connect(self.clear)
         self._clear_action.setVisible(False)
 
-        self._password_action = QAction(XIcon.get(IconName.EYE_OFF, color=XColor.SECONDARY).icon(), "", self)
+        self._password_action = QAction(XIcon.get(IconName.EYE_OFF, color=self._secondary_icon_color()).icon(), "", self)
         self._password_action.triggered.connect(self._toggle_password_visible)
 
         self.textChanged.connect(self._update_clear_button)
@@ -355,6 +377,6 @@ class XLineEdit(QLineEdit):
         self._password_visible = not self._password_visible
         self.setEchoMode(QLineEdit.Normal if self._password_visible else QLineEdit.Password)
 
-        icon_color = XColor.PRIMARY if self._password_visible else XColor.SECONDARY
+        icon_color = self._active_icon_color() if self._password_visible else self._secondary_icon_color()
         icon_name = IconName.EYE_ON if self._password_visible else IconName.EYE_OFF
         self._password_action.setIcon(XIcon.get(icon_name, color=icon_color).icon())

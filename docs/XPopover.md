@@ -21,6 +21,7 @@ from xsideui import XPopover
 | `placement` | Placement 或 str | Placement.TOP | 显示位置 |
 | `trigger` | Trigger 或 str | Trigger.HOVER | 触发方式 |
 | `parent` | QWidget | None | 父组件 |
+| `background` | str / None | None | 实例背景覆盖 |
 
 ## 显示位置
 
@@ -115,3 +116,19 @@ popover.cleanup()
 - ✅ 点击其他区域自动隐藏
 - ✅ 类型安全的枚举支持
 - ✅ 自动复用实例
+
+## 背景覆盖
+
+构造函数支持 `background=None`，也可以实例级修改：
+
+```python
+widget.set_background("surface")      # 默认表面
+widget.set_background("canvas")       # 画布
+widget.set_background("transparent")  # 透明，继承父级
+widget.set_background("#RRGGBB")      # 自定义颜色
+widget.set_background(None)           # 恢复默认
+widget.background()                   # 读取当前设置
+```
+
+背景模式会跟随明暗主题切换；自定义颜色只在当前实例生效。
+

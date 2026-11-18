@@ -7,7 +7,7 @@ def read_file(filename):
 
 setup(
     name="xsideui",
-    version="1.3.11",
+    version="2.1.3",
     author="heng zhi qi",
     author_email="bmscriptsbox@163.com",
     description="A modern PySide2 / PySide6 component library with rich UI components and theme support",

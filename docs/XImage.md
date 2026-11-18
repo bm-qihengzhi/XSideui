@@ -2,6 +2,13 @@
 
 图片组件，支持多种适应模式、懒加载、缓存和高 DPI 适配。
 
+## 说明
+
+- 加载失败会保留错误状态（显示错误图标），`hide()` / `show()` 不会把错误状态重置成占位图；需要重试时调 `set_source()` 或右键「刷新」。
+- 淡入动画同一时刻只保留一个：连续 `set_source()` 会停掉并释放上一段动画，动画结束后对象自动回收。
+- `clicked` 在左键**释放**时触发，且按下与释放的位移不超过系统拖动阈值（`QApplication.startDragDistance()`）；在滚动区域里按住拖动不会误触发点击。
+- 懒加载只在组件可见时按 500ms 轮询：未显示不创建定时器，`hide()` 会立即停止，重新显示时先检查一次；滚动进入可视区域后自动加载并停止轮询。
+
 ## 示例
 
 ![XImage示例](./images/XImage.png "XImage示例")
@@ -20,7 +27,7 @@ from xsideui import XImage
 | `fit`      | XImage.FitMode 或 str | XImage.FitMode.CONTAIN | 适应模式    |
 | `alt`      | str | ""                     | 图片描述    |
 | `min_size` | int | 32                     | 最小尺寸    |
-| `lazy`     | bool | True                   | 是否启用懒加载 |
+| `lazy`     | bool | False                  | 是否启用懒加载；进入可视区域后才解码 |
 | `parent`   | QWidget | None                   | 父组件     |
 
 ## 适应模式
@@ -58,13 +65,18 @@ from xsideui.widgets.image import clear_image_cache
 clear_image_cache()
 ```
 
+- 缓存键为文件路径，同时记录文件的 `mtime + size` 作为签名；文件被替换后再次加载会丢弃旧缓存并重新解码，不需要手动刷新。
+- 缓存同时按条数和总字节数淘汰：最多 128 条、总占用不超过 64 MB（`_IMAGE_CACHE_MAX` / `_IMAGE_CACHE_MAX_BYTES`），按最近使用顺序丢弃最旧条目；单张大图超限时会保留最新一条。
+
 ## 右键菜单
 
 图片加载成功后，右键点击可显示菜单：
 
-- **保存图片**：保存到本地文件
-- **复制图片**：复制到剪贴板
-- **刷新**：重新加载图片
+- **Save Image**：保存到本地文件
+- **Copy Image**：复制到剪贴板
+- **Refresh**：重新加载图片
+
+菜单文案走 `XI18N` 翻译（键名见 `i18n/langs/*.ts`），切换语言后下一次右键即为当前语言；保存对话框的窗口标题与文件过滤器同样已翻译。
 
 ## 示例
 
@@ -114,8 +126,8 @@ image.clicked.connect(lambda: print("图片被点击"))
 # 禁用懒加载
 image = XImage(source="photo.jpg", lazy=False)
 
-# 设置最小高度
-image = XImage(source="photo.jpg", min_height=200)
+# 设置最小尺寸
+image = XImage(source="photo.jpg", min_size=200)
 ```
 
 ## 特性
@@ -174,4 +186,34 @@ image = XImage(source="photo.jpg")
 ```python
 # 自动播放，无需配置
 image = XImage(source="photo.jpg")
+```
+
+### 懒加载
+
+`lazy=True` 时，图片只有在进入可视区域后才解码；放在 `QScrollArea` 中时，屏幕外图片不会提前加载：
+
+```python
+from xsideui import XImage
+from PySide2.QtWidgets import QScrollArea
+
+scroll = QScrollArea()
+scroll.setWidget(XImage(source="large.jpg", lazy=True))
+```
+
+### 加载失败与 alt
+
+加载失败时发出一次 `error` 信号，并在占位/错误状态绘制 `alt` 文本：
+
+```python
+image = XImage(source="missing.jpg", alt="图片加载失败")
+image.error.connect(lambda: print("load failed"))
+```
+
+### 缓存刷新
+
+右键“刷新”会绕过并移除当前路径缓存，重新从文件加载：
+
+```python
+image = XImage(source="photo.jpg")
+# 文件更新后，右键刷新会重新读取
 ```

@@ -4,13 +4,14 @@ XMenu Example 菜单组件示例
 """
 import sys
 
-from xsideui import XIcon, XI18N
-
 try:
     from PySide2.QtWidgets import QApplication, QWidget, QVBoxLayout
 except ImportError:
     from PySide6.QtWidgets import QApplication, QWidget, QVBoxLayout
-from src.xsideui import XLabel, XPushButton, XButtonVariant, XSize, XColor, XWidget, IconName, XMenu
+from src.xsideui import (
+    XIcon, XI18N, XLabel, XPushButton, XButtonVariant, XSize,
+    XColor, XWidget, IconName, XMenu,
+)
 
 
 

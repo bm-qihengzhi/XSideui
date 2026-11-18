@@ -5,6 +5,19 @@ from .xicon_cache import xicon_cache
 from ..theme import theme_manager
 from ..xenum import XColor
 
+_COLOR_ROLE_MAP = {
+    "primary": "primary",
+    "success": "success",
+    "warning": "warning",
+    "danger": "danger",
+    "secondary": "icon.secondary",
+    "tertiary": "icon.tertiary",
+    "text.primary": "icon.default",
+    "text.secondary": "icon.secondary",
+    "text.tertiary": "icon.tertiary",
+    "text.disabled": "icon.disabled",
+}
+
 
 class XIconThemeAdapter(QObject):
     """图标主题适配器
@@ -74,11 +87,10 @@ class XIconThemeAdapter(QObject):
         if not theme_aware:
             return color
 
-        # 检查是否是主题色名称
-        theme_colors = ["primary", "secondary", "tertiary", "success", "warning", "danger"]
-        if color.lower() in theme_colors:
-            return self.get_theme_color(color.lower())
-        return color
+        # Resolve semantic icon roles to icon-specific tokens.
+        role = _COLOR_ROLE_MAP.get(color.lower(), color)
+        themed = theme_manager.color(role, color)
+        return themed or color
 
     def get_color(
         self,
@@ -101,8 +113,9 @@ class XIconThemeAdapter(QObject):
             if theme_config is None:
                 return ""
 
-            color_attr = role.value if hasattr(role, 'value') else str(role)
-            return getattr(theme_config.colors, color_attr, "")
+            color_name = role.value if hasattr(role, 'value') else str(role)
+            color_name = _COLOR_ROLE_MAP.get(str(color_name).lower(), color_name)
+            return theme_config.color(color_name, "")
         except Exception:
             return ""
 
@@ -116,7 +129,7 @@ class XIconThemeAdapter(QObject):
             if theme_config is None:
                 return ""
 
-            return getattr(theme_config.colors, color_name, "")
+            return theme_config.color(color_name, "")
         except Exception:
             return ""
 

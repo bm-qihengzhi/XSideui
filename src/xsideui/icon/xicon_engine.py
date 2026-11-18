@@ -172,6 +172,7 @@ class XIconEngine:
             flip_v: bool = False,
             dpr: float = 1.0
     ) -> Optional[QPixmap]:
+        dpr = max(0.1, float(dpr))
         # 1. 尝试从缓存获取
         cached = xicon_cache.get(
             name, size, color, None,
@@ -192,8 +193,7 @@ class XIconEngine:
             cls._recolored_svg_cache[recolor_key] = recolored
 
         # 3. 初始化画布
-        # 核心修改：强制物理像素向上取整，避免 1.25dpr 下出现 29.5px 这种非法尺寸
-        physical_pixel_size = int(size * dpr + 0.5)
+        physical_pixel_size = max(1, int(size * dpr + 0.5))
         pixmap = QPixmap(physical_pixel_size, physical_pixel_size)
 
         # 必须先填充透明，否则会有随机底色噪声
@@ -233,8 +233,16 @@ class XIconEngine:
 
         # 6. 存入缓存
         xicon_cache.set(
-            pixmap, name, size, color, None,
-            rotation, flip_h, flip_v, dpr
+            pixmap,
+            name=name,
+            size=size,
+            color=color,
+            fill_type=None,
+            rotation=rotation,
+            flip_h=flip_h,
+            flip_v=flip_v,
+            theme_aware=True,
+            dpr=dpr,
         )
 
         return pixmap
@@ -255,6 +263,11 @@ class XIconEngine:
         return sorted(values)
 
     @classmethod
+    def dpr_signature(cls, dpr_values=None) -> tuple:
+        """返回当前 DPR 值集合的稳定签名。"""
+        return tuple(round(float(value), 4) for value in cls._resolved_dpr_values(dpr_values))
+
+    @classmethod
     def create_icon(
         cls,
         name: str,
@@ -262,7 +275,8 @@ class XIconEngine:
         color: str = None
     ) -> Optional[QIcon]:
         """创建图标QIcon"""
-        cached = xicon_cache.get_qicon(name, size, color, True)
+        dpr_signature = cls.dpr_signature()
+        cached = xicon_cache.get_qicon(name, size, color, True, dpr_signature)
         if cached is not None:
             return cached
 
@@ -270,7 +284,7 @@ class XIconEngine:
         if icon is None:
             return None
 
-        xicon_cache.set_qicon(icon, name, size, color, True)
+        xicon_cache.set_qicon(icon, name, size, color, True, dpr_signature)
         return icon
 
     @classmethod
@@ -289,10 +303,8 @@ class XIconEngine:
                 if name not in cls._svg_cache:
                     cls.load_svg(name)
 
-                pixmap = cls.create_pixmap(
-                    name, size, None,
-                    theme_aware=True
-                )
+                for dpr in cls._resolved_dpr_values():
+                    cls.create_pixmap(name, size, None, dpr=dpr)
 
         xicon_cache.preload(names, sizes, colors)
 

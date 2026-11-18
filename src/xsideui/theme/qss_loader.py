@@ -8,14 +8,14 @@ QSS File Loader (Optimized)
 import os
 import re
 from typing import Dict
-import importlib.resources as _resources
 
+from .. import _resources
 from .thmem_config import ThemeConfig
 
 # 资源子包名：用 __name__ 推导（zipimport 环境下 __package__ 可能为 None）
 _RESOURCES_PKG = __name__.rsplit('.', 1)[0]
 
-# 内置 QSS 文件清单（zipimport 打包环境无法用 importlib.resources.contents 枚举时兜底）
+# 内置 QSS 文件清单（包目录无法枚举时的最后兜底）
 _QSS_FILES = (
     'avatar.qss', 'card.qss', 'carousel.qss', 'checkbox.qss',
     'codeblock.qss', 'collapse.qss', 'combobox.qss', 'dialog.qss',
@@ -30,10 +30,13 @@ _QSS_FILES = (
 
 
 def _list_qss_files(pkg: str) -> list:
-    """枚举包内 QSS 文件；zipimport 等无法枚举的环境回退到内置清单"""
+    """枚举包内 QSS 文件；包目录无法枚举时回退到内置清单"""
+    # pkg 形如 "xsideui.theme.qss"，取相对包根的子目录名
+    rel_dir = pkg.rsplit('.', 1)[-1]
     try:
-        return [f for f in _resources.contents(pkg) if f.endswith('.qss')]
-    except OSError:
+        files = _resources.list_files(f'theme/{rel_dir}', '.qss')
+        return files if files else list(_QSS_FILES)
+    except (FileNotFoundError, OSError):
         return list(_QSS_FILES)
 
 
@@ -84,7 +87,7 @@ class QSSLoader:
             with open(file_path, 'r', encoding='utf-8') as f:
                 qss = f.read()
         else:
-            qss = _resources.read_text(f"{_RESOURCES_PKG}.qss", qss_file)
+            qss = _resources.read_text(f'theme/qss/{qss_file}')
         
         # 替换变量（使用正则表达式一次性替换）
         if variables:
@@ -109,93 +112,69 @@ class QSSLoader:
             完整的主题 QSS 样式字符串
         """
         # 准备颜色变量
+        seed = theme_config.seed or {}
         variables = {
-            "primary": theme_config.colors.primary,
-            "secondary": theme_config.colors.secondary,
-            "tertiary": theme_config.colors.tertiary,
-            "success": theme_config.colors.success,
-            "warning": theme_config.colors.warning,
-            "danger": theme_config.colors.danger,
-            "link": theme_config.colors.link,
-            "text_0": theme_config.colors.text_0,
-            "text_1": theme_config.colors.text_1,
-            "text_2": theme_config.colors.text_2,
-            "text_3": theme_config.colors.text_3,
-            "text_disabled": theme_config.colors.text_disabled,
-            "bg_0": theme_config.colors.bg_0,
-            "bg_1": theme_config.colors.bg_1,
-            "bg_2": theme_config.colors.bg_2,
-            "fill": theme_config.colors.fill,
-            "border": theme_config.colors.border,
-            "shadow": theme_config.colors.shadow,
-            "code_keyword": theme_config.colors.code_keyword,
-            "code_string": theme_config.colors.code_string,
-            "code_comment": theme_config.colors.code_comment,
-            "code_function": theme_config.colors.code_function,
-            "code_number": theme_config.colors.code_number,
-            "code_operator": theme_config.colors.code_operator,
-        }
-        
-        # 添加带透明度的颜色变量
-        def _color_with_alpha(color: str, alpha: float) -> str:
-            if color.startswith('#'):
-                color = color[1:]
-            if len(color) == 6:
-                r = int(color[:2], 16)
-                g = int(color[2:4], 16)
-                b = int(color[4:], 16)
-                return f"rgba({r}, {g}, {b}, {alpha})"
-            return color
-        
-        variables.update({
-            "primary_alpha_1": _color_with_alpha(theme_config.colors.primary, 0.1),
-            "primary_alpha_2": _color_with_alpha(theme_config.colors.primary, 0.2),
-            "primary_alpha_3": _color_with_alpha(theme_config.colors.primary, 0.3),
-            "primary_alpha_5": _color_with_alpha(theme_config.colors.primary, 0.5),
-            "primary_alpha_8": _color_with_alpha(theme_config.colors.primary, 0.8),
-            "primary_alpha_10": _color_with_alpha(theme_config.colors.primary, 0.1),
-            "primary_fill_3": _color_with_alpha(theme_config.colors.primary, 0.3),
-            "success_alpha_1": _color_with_alpha(theme_config.colors.success, 0.1),
-            "success_alpha_2": _color_with_alpha(theme_config.colors.success, 0.2),
-            "success_alpha_3": _color_with_alpha(theme_config.colors.success, 0.3),
-            "success_alpha_5": _color_with_alpha(theme_config.colors.success, 0.5),
-            "success_alpha_8": _color_with_alpha(theme_config.colors.success, 0.8),
-            "warning_alpha_1": _color_with_alpha(theme_config.colors.warning, 0.1),
-            "warning_alpha_2": _color_with_alpha(theme_config.colors.warning, 0.2),
-            "warning_alpha_3": _color_with_alpha(theme_config.colors.warning, 0.3),
-            "warning_alpha_5": _color_with_alpha(theme_config.colors.warning, 0.5),
-            "warning_alpha_8": _color_with_alpha(theme_config.colors.warning, 0.8),
-            "danger_alpha_1": _color_with_alpha(theme_config.colors.danger, 0.1),
-            "danger_alpha_2": _color_with_alpha(theme_config.colors.danger, 0.2),
-            "danger_alpha_3": _color_with_alpha(theme_config.colors.danger, 0.3),
-            "danger_alpha_5": _color_with_alpha(theme_config.colors.danger, 0.5),
-            "danger_alpha_8": _color_with_alpha(theme_config.colors.danger, 0.8),
-            "tertiary_alpha_1": _color_with_alpha(theme_config.colors.tertiary, 0.1),
-            "tertiary_alpha_2": _color_with_alpha(theme_config.colors.tertiary, 0.2),
-            "tertiary_alpha_3": _color_with_alpha(theme_config.colors.tertiary, 0.3),
-            "tertiary_alpha_5": _color_with_alpha(theme_config.colors.tertiary, 0.5),
-            "tertiary_alpha_8": _color_with_alpha(theme_config.colors.tertiary, 0.8),
-            "secondary_alpha_1": _color_with_alpha(theme_config.colors.secondary, 0.1),
-            "secondary_alpha_2": _color_with_alpha(theme_config.colors.secondary, 0.2),
-            "secondary_alpha_3": _color_with_alpha(theme_config.colors.secondary, 0.3),
-            "secondary_alpha_5": _color_with_alpha(theme_config.colors.secondary, 0.5),
-            "secondary_alpha_8": _color_with_alpha(theme_config.colors.secondary, 0.8),
-            "fill_alpha_1": _color_with_alpha(theme_config.colors.fill, 0.1),
-            "fill_alpha_2": _color_with_alpha(theme_config.colors.fill, 0.2),
-            "fill_alpha_3": _color_with_alpha(theme_config.colors.fill, 0.3),
-            "fill_alpha_4": _color_with_alpha(theme_config.colors.fill, 0.4),
-            "fill_alpha_6": _color_with_alpha(theme_config.colors.fill, 0.6),
-            "fill_alpha_8": _color_with_alpha(theme_config.colors.fill, 0.8),
-            "text_1_alpha_1": _color_with_alpha(theme_config.colors.text_1, 0.1),
-            "text_1_alpha_2": _color_with_alpha(theme_config.colors.text_1, 0.2),
-            "text_1_alpha_3": _color_with_alpha(theme_config.colors.text_1, 0.3),
-            "text_1_alpha_8": _color_with_alpha(theme_config.colors.text_1, 0.8),
-            "bg_3": _color_with_alpha(theme_config.colors.fill, 0.6),
+            "primary": seed.get("primary", ""),
+            "success": seed.get("success", ""),
+            "warning": seed.get("warning", ""),
+            "danger": seed.get("danger", ""),
+            "info": seed.get("info", ""),
+            "link": seed.get("link", ""),
             "transparent": "transparent",
             "weight_medium": "500",
-        })
+        }
+        
+        # 色板变量：primary_1 ... primary_10
+        for family, colors in (theme_config.palette or {}).items():
+            for index, value in enumerate(colors, 1):
+                variables[f"{family}_{index}"] = value
 
-        # 添加字体变量
+        # 交互状态 token：由明暗色板推导，QSS 不直接猜测色板序号。
+        is_dark = str(getattr(theme_config.theme_type, "value", theme_config.theme_type)) == "dark"
+        for family, palette_family in (
+            ("primary", "primary"),
+            ("success", "success"),
+            ("warning", "warning"),
+            ("danger", "error"),
+            ("error", "error"),
+            ("info", "info"),
+        ):
+            colors = theme_config.palette.get(palette_family) if theme_config.palette else None
+            if not colors or len(colors) < 10:
+                continue
+            if is_dark:
+                hover, active, text_hover = colors[6], colors[4], colors[7]
+                bg, bg_hover, disabled = colors[2], colors[3], colors[2]
+            elif family in ("danger", "error"):
+                hover, active, text_hover = colors[3], colors[5], colors[3]
+                bg, bg_hover, disabled = colors[0], colors[1], colors[2]
+            else:
+                hover, active, text_hover = colors[4], colors[6], colors[4]
+                bg, bg_hover, disabled = colors[0], colors[1], colors[2]
+            variables[f"{family}_hover"] = hover
+            variables[f"{family}_active"] = active
+            variables[f"{family}_text_hover"] = text_hover
+            variables[f"{family}_bg"] = bg
+            variables[f"{family}_bg_hover"] = bg_hover
+            variables[f"{family}_disabled"] = disabled
+            variables[f"{family}_disabled_text"] = (
+                (theme_config.semantic or {}).get("text.disabled", disabled) if is_dark else disabled
+            )
+
+        # 语义色变量：text.primary -> text_primary
+        for name, value in (theme_config.semantic or {}).items():
+            key = self._normalize_token_name(name)
+            variables[key] = value
+            variables[f"semantic_{key}"] = value
+
+        # 组件 token：button.height -> button_height
+        for component, tokens in (theme_config.components or {}).items():
+            if not isinstance(tokens, dict):
+                continue
+            for name, value in self._flatten_tokens(component, tokens):
+                variables[name] = str(value)
+
+        # 添加带透明度的颜色变量
         if theme_config.fonts:
             variables.update({f"font_{k}": v for k, v in theme_config.fonts.items()})
         
@@ -226,7 +205,7 @@ class QSSLoader:
         # 检查缓存（使用完整主题配置生成键，避免主色相同但其他颜色不同的主题串缓存）
         cache_source = repr((
             theme_config.name,
-            vars(theme_config.colors),
+            theme_config.seed,
             theme_config.fonts,
             theme_config.spacing,
             theme_config.height,
@@ -234,6 +213,9 @@ class QSSLoader:
             theme_config.border_width,
             theme_config.opacity,
             theme_config.shadow,
+            theme_config.palette,
+            theme_config.semantic,
+            theme_config.components,
         ))
         cache_key = f"theme:{theme_config.name}:{hash(cache_source)}"
         if cache_key in self._cache:
@@ -263,6 +245,25 @@ class QSSLoader:
         
         return result
     
+    @staticmethod
+    def _normalize_token_name(value) -> str:
+        """把 text.primary / fill.selectedHover 统一为 QSS 变量名。"""
+        name = str(value).strip().replace(".", "_")
+        name = re.sub(r"(?<=[a-z0-9])([A-Z])", r"_\1", name).lower()
+        return re.sub(r"_+", "_", name)
+
+    @classmethod
+    def _flatten_tokens(cls, prefix: str, tokens: Dict) -> list:
+        """递归展开组件 token，支持嵌套组件配置。"""
+        flattened = []
+        for key, value in tokens.items():
+            name = cls._normalize_token_name(f"{prefix}_{key}")
+            if isinstance(value, dict):
+                flattened.extend(cls._flatten_tokens(name, value))
+            else:
+                flattened.append((name, value))
+        return flattened
+
     def _make_cache_key(self, qss_file: str, variables: Dict[str, str] = None) -> str:
         """生成缓存键（优化版）
         

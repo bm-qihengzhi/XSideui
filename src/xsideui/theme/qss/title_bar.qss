@@ -1,9 +1,10 @@
 /* 标题栏组件 */
 QFrame#xtitlebar {
-    background-color: {fill_alpha_3};
+    background-color: {bg_canvas};
     border-top-left-radius: {radius_m};
     border-top-right-radius: {radius_m};
     border: none;
+    border-bottom: 1px solid {border_subtle};
 }
 
 /* 标题栏图标 */
@@ -16,7 +17,7 @@ QLabel#xtitlebarlogo {
 QLabel#xtitlebartitle {
     background-color: transparent;
     border: none;
-    color: {text_1};
+    color: {text_primary};
     font-family: {font_family};
     font-size: {font_size_m};
     font-weight: {font_weight_regular};

@@ -265,8 +265,9 @@ class XBadgeBase(QLabel):
         cache_key = color.value if isinstance(color, XColor) else color
 
         if cache_key not in self._color_cache:
-            resolved = self._resolve_color(color)
-            self._color_cache[cache_key] = QColor(resolved) if resolved else QColor()
+            self._color_cache[cache_key] = theme_manager.color_qcolor(
+                self._badge_color_value(color), None
+            ) or QColor()
 
         return self._color_cache[cache_key]
 
@@ -279,6 +280,13 @@ class XBadgeBase(QLabel):
             QPoint: 偏移量
         """
         return QPoint(0, 0)
+
+    @staticmethod
+    def _badge_color_value(color):
+        value = color.value if isinstance(color, XColor) else color
+        if str(value).lower() in ("secondary", "tertiary"):
+            return f"icon.{str(value).lower()}"
+        return value
 
     def _resolve_color(self, color: Union[XColor, str, None]) -> Optional[str]:
         """解析颜色值
@@ -293,12 +301,12 @@ class XBadgeBase(QLabel):
             return None
 
         if isinstance(color, XColor):
-            return getattr(theme_manager.colors, color.value, color.value)
+            return theme_manager.color(self._badge_color_value(color), color.value)
 
         if color.startswith("#"):
             return color
 
-        return getattr(theme_manager.colors, color, color)
+        return theme_manager.color(self._badge_color_value(color), color)
 
 
 class XTextBadge(XBadgeBase):
@@ -370,15 +378,16 @@ class XTextBadge(XBadgeBase):
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
         radius = rect.height() / 3
 
+        inverse = theme_manager.semantic_qcolor("text.inverse") or QColor("#ffffff")
         painter.setPen(Qt.NoPen)
-        painter.setBrush(Qt.white)
+        painter.setBrush(inverse)
         painter.drawRoundedRect(rect, radius, radius)
 
         inner_rect = rect.adjusted(1.5, 1.5, -1.5, -1.5)
         painter.setBrush(self._get_color(self._color))
         painter.drawRoundedRect(inner_rect, radius - 1.5, radius - 1.5)
 
-        painter.setPen(Qt.white)
+        painter.setPen(inverse)
         font = theme_manager.get_font("size_s", "weight_medium")
         painter.setFont(font)
 

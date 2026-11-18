@@ -12,13 +12,14 @@ from xsideui import XTitleBar
 
 | 参数 | 类型 | 默认值 | 说明 |
 |------|------|--------|------|
-| `title` | str | "XmSideUI" | 窗口标题 |
-| `logo` | str | "" | 窗口图标路径 |
+| `title` | str | "XSideUI" | 窗口标题 |
+| `logo` | str / IconName / QIcon | None | 窗口图标；不传时默认 `IconName.XSIDEUI` |
 | `show_min` | bool | True | 是否显示最小化按钮 |
 | `show_max` | bool | True | 是否显示最大化按钮 |
 | `show_close` | bool | True | 是否显示关闭按钮 |
 | `show_dark` | bool | True | 是否显示明暗主题切换按钮 |
 | `rounded_buttons` | bool | False | 窗口控制按钮 hover 背景是否使用内缩圆角（XDialog 使用） |
+| `show_logo` | bool | True | 是否显示 logo |
 | `parent` | QWidget | None | 父组件 |
 
 ## 方法
@@ -26,18 +27,18 @@ from xsideui import XTitleBar
 | 方法 | 说明 | 返回值 |
 |------|------|--------|
 | `set_title(title)` | 设置标题 | None |
-| `set_logo(icon)` | 设置图标 | None |
+| `set_logo(icon)` | 设置图标；支持路径、IconName、图标名、QIcon，传 None 清除 | None |
 | `add_widget(widget)` | 添加自定义组件到中间区 | None |
 
 ## 信号
 
 | 信号 | 说明 |
 |------|------|
-| `windowMinimumed` | 窗口最小化时发出 |
-| `windowMaximumed` | 窗口最大化时发出 |
-| `windowNormaled` | 窗口还原时发出 |
-| `windowClosed` | 窗口关闭时发出 |
-| `windowMoved(QPoint)` | 窗口移动时发出，参数为新位置 |
+| `windowMinimumed` | 最小化按钮触发 |
+| `windowsMaxOrNor` | 最大化/还原按钮触发，由宿主窗口执行切换 |
+| `windowClosed` | 关闭按钮触发 |
+
+> `windowMaximumed` / `windowNormaled` / `windowMoved` 目前仅声明，组件内部不会主动发出。
 
 ## 示例
 
@@ -90,3 +91,8 @@ title_bar.windowMoved.connect(lambda pos: print(f"移动到 {pos}"))
 - ✅ 拖拽标题栏移动窗口
 - ✅ 中间区支持添加自定义组件
 - ✅ 主题适配
+
+## 主题与图标
+
+默认 logo 使用 `IconName.XSIDEUI`，主题切换后自动重建；主题切换按钮会同步 MOON/SUN。外部 QIcon 或文件路径 logo 保持静态。建议优先使用 `IconName` / 图标名以获得完整主题适配。
+

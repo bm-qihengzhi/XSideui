@@ -15,8 +15,8 @@ QWidget#indicator_container {
 
 /* 指示器 - 默认状态 (极简灰色条) */
 QLabel#carousel_indicator {
-    background: {fill}; /* 半透明灰 */
-    border-radius: 2px;
+    background: {fill_track}; /* 半透明灰 */
+    border-radius: {carousel_indicator_radius};
     margin: 0px;
 }
 
@@ -25,8 +25,8 @@ QLabel#carousel_indicator[active="true"] {
     background: {primary}; /* 你的主题色 */
 }
 
-/* 指示器 - 悬停状态 (变亮反馈) */
-QLabel#carousel_indicator:hover {
-    background: {primary_alpha_5};
+/* 指示器 - 悬停状态 (变亮反馈；hover 由容器按扩大热区设置) */
+QLabel#carousel_indicator[hover="true"] {
+    background: {primary_hover};
 }
 

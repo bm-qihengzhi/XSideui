@@ -1,13 +1,13 @@
 QPlainTextEdit#xcodeblock {
-    background-color: {bg_2};
-    color: {text_1};
+    background-color: {bg_surface};
+    color: {text_primary};
     border: 1px solid transparent;
     border-radius: {radius_m};
     padding: {spacing_m};
     font-family: {font_family};
     font-size: {font_size_s};
-    selection-background-color: {primary_alpha_2};
-    selection-color: {text_1};
+    selection-background-color: {primary_2};
+    selection-color: {text_primary};
 }
 
 
@@ -20,8 +20,8 @@ QPlainTextEdit#xcodeblock:focus {
 }
 
 QPlainTextEdit#xcodeblock:disabled {
-    background-color: {primary_fill_3};
-    color: {text_3};
+    background-color: {bg_canvas};
+    color: {text_tertiary};
     border-color: transparent;
 }
 
@@ -34,13 +34,13 @@ QPlainTextEdit#xcodeblock QScrollBar:vertical {
 }
 
 QPlainTextEdit#xcodeblock QScrollBar::handle:vertical {
-    background: {text_1_alpha_2};
+    background: {scrollbar_thumb};
     min-height: 30px;
     border-radius: 3px;
 }
 
 QPlainTextEdit#xcodeblock QScrollBar::handle:vertical:hover {
-    background: {text_1_alpha_3};
+    background: {scrollbar_thumb_hover};
 }
 
 QPlainTextEdit#xcodeblock QScrollBar::add-line:vertical,
@@ -62,13 +62,13 @@ QPlainTextEdit#xcodeblock QScrollBar:horizontal {
 }
 
 QPlainTextEdit#xcodeblock QScrollBar::handle:horizontal {
-    background: {text_1_alpha_2};
+    background: {scrollbar_thumb};
     min-width: 30px;
     border-radius: 3px;
 }
 
 QPlainTextEdit#xcodeblock QScrollBar::handle:horizontal:hover {
-    background: {text_1_alpha_3};
+    background: {scrollbar_thumb_hover};
 }
 
 QPlainTextEdit#xcodeblock QScrollBar::add-line:horizontal,
@@ -80,3 +80,9 @@ QPlainTextEdit#xcodeblock QScrollBar::add-page:horizontal,
 QPlainTextEdit#xcodeblock QScrollBar::sub-page:horizontal {
     background: none;
 }
+
+
+/* Per-widget background overrides */
+QPlainTextEdit#xcodeblock[bgMode="surface"] { background-color: {bg_surface}; }
+QPlainTextEdit#xcodeblock[bgMode="canvas"] { background-color: {bg_canvas}; }
+QPlainTextEdit#xcodeblock[bgMode="transparent"] { background-color: transparent; }

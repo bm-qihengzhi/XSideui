@@ -1,7 +1,7 @@
 
 /* 拖拽区域基础样式 */
 QWidget#xupload-drop-area {
-    background-color: {bg_1};
+    background-color: {bg_surface};
     border: 2px dashed transparent;
     border-radius: {radius_l};
     /* 增加平滑过渡效果（如果PySide支持） */
@@ -15,13 +15,19 @@ QWidget#xupload-drop-area[show-border="false"] {
 /* 鼠标悬停：加深边框颜色 */
 QWidget#xupload-drop-area:hover {
     border-color: transparent;
-    background-color: {success_alpha_1};
+    background-color: {success_bg};
 }
 
 /* 拖拽进入状态：实线高亮并改变背景 */
 QWidget#xupload-drop-area[dragging="true"] {
-    background-color: {success_alpha_1};
+    background-color: {success_bg};
     border: 2px solid transparent;
 }
 
 
+
+
+/* Per-widget background overrides */
+QWidget#xupload-drop-area[bgMode="surface"] { background-color: {bg_surface}; }
+QWidget#xupload-drop-area[bgMode="canvas"] { background-color: {bg_canvas}; }
+QWidget#xupload-drop-area[bgMode="transparent"] { background-color: transparent; }

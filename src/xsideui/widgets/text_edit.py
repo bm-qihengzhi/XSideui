@@ -1,8 +1,9 @@
 from ..utils.qt_compat import Qt, QTextEdit
 from ..utils.border import install_input_border
+from ..utils.background import BackgroundMixin
 
 
-class XTextEdit(QTextEdit):
+class XTextEdit(QTextEdit, BackgroundMixin):
     """
     文本编辑器组件
     """
@@ -13,7 +14,8 @@ class XTextEdit(QTextEdit):
         placeholder: str = "",
         max_length: int = 0,
         read_only: bool = False,
-        parent=None
+        parent=None,
+        background=None
     ):
         """
         Args:
@@ -40,6 +42,7 @@ class XTextEdit(QTextEdit):
 
         self.textChanged.connect(self._on_text_changed)
         self._border_overlay = install_input_border(self)
+        self._init_background(background, self, "QTextEdit#xtextedit")
 
     def _on_text_changed(self):
         """文本变化时限制长度"""

@@ -1,18 +1,18 @@
+import re
 from dataclasses import dataclass
 from typing import Dict
 
-from .theme_types import ThemeColors, ThemeType
+from .theme_types import ThemeType
+from .palette import generate_palette
 
 
 @dataclass
 class ThemeConfig:
-    """主题配置
+    """Theme configuration backed by seed, palette, semantic and component tokens."""
 
-    使用组合模式，将主题名称、显示名称和颜色配置组合在一起
-    """
     name: str
     display_name: str
-    colors: ThemeColors
+    seed: Dict[str, str]
     theme_type: ThemeType = ThemeType.LIGHT
     fonts: Dict[str, str] = None
     spacing: Dict[str, str] = None
@@ -24,9 +24,11 @@ class ThemeConfig:
     radio: Dict[str, Dict[str, int]] = None
     checkbox: Dict[str, Dict[str, int]] = None
     switch: Dict[str, Dict[str, int]] = None
+    palette: Dict[str, list] = None
+    semantic: Dict[str, str] = None
+    components: Dict[str, dict] = None
 
     def __post_init__(self):
-        """初始化后处理，确保所有配置都有默认值"""
         if self.fonts is None:
             self.fonts = {}
         if self.spacing is None:
@@ -47,14 +49,63 @@ class ThemeConfig:
             self.checkbox = {}
         if self.switch is None:
             self.switch = {}
+        if self.palette is None:
+            self.palette = {}
+        if self.semantic is None:
+            self.semantic = {}
+        if self.components is None:
+            self.components = {}
+
+    @staticmethod
+    def _token_key(name) -> str:
+        key = str(name).strip().replace(".", "_")
+        key = re.sub(r"(?<=[a-z0-9])([A-Z])", r"_\1", key).lower()
+        return re.sub(r"_+", "_", key)
+
+    def color(self, name: str, default: str = None) -> str:
+        """Resolve a semantic token or a seed color."""
+        name = {"secondary": "text.secondary", "tertiary": "text.tertiary"}.get(
+            str(name).lower(), name
+        )
+        key = self._token_key(name)
+        for candidate, value in self.semantic.items():
+            if self._token_key(candidate) == key:
+                return value
+        for candidate, value in self.seed.items():
+            if self._token_key(candidate) == key:
+                return value
+        return default
+
+    def seed_color(self, name: str, default: str = None) -> str:
+        return self.seed.get(name, default)
 
     def with_primary_color(self, primary_color: str) -> 'ThemeConfig':
-        """创建一个新的主题配置，使用指定的主题色"""
-        new_colors = self.colors.with_updates(primary=primary_color)
+        """Return a theme with a new primary seed and rebuilt state palette."""
+        seed = dict(self.seed)
+        seed["primary"] = primary_color
+        seed["link"] = primary_color
+
+        dark = self.theme_type == ThemeType.DARK
+        palette = dict(self.palette or {})
+        primary_palette = generate_palette(
+            primary_color,
+            dark=dark,
+            background="#141414",
+        )
+        palette["primary"] = primary_palette
+
+        semantic = dict(self.semantic or {})
+        semantic["icon.active"] = primary_color
+        semantic["border.hover"] = primary_palette[5] if dark else primary_palette[4]
+        semantic["border.focus"] = primary_color
+        semantic["border.active"] = primary_color
+        semantic["fill.selected"] = primary_palette[2] if dark else primary_palette[0]
+        semantic["fill.selected_hover"] = primary_palette[3] if dark else primary_palette[1]
+
         return ThemeConfig(
             name=self.name,
             display_name=self.display_name,
-            colors=new_colors,
+            seed=seed,
             theme_type=self.theme_type,
             fonts=self.fonts,
             spacing=self.spacing,
@@ -65,6 +116,8 @@ class ThemeConfig:
             shadow=self.shadow,
             radio=self.radio,
             checkbox=self.checkbox,
-            switch=self.switch
+            switch=self.switch,
+            palette=palette,
+            semantic=semantic,
+            components=self.components,
         )
-

@@ -30,15 +30,15 @@ class XProgressBarCache:
 
     @classmethod
     def get_cache_key(cls, width: int, height: int, radius: int, progress: float,
-                      enabled: bool, color: str, dpr: float) -> tuple:
+                      enabled: bool, color: str, bg_color: str, dpr: float) -> tuple:
         """生成缓存键（不包含文本以提高缓存命中率）"""
-        return (width, height, radius, progress, enabled, color, dpr)
+        return (width, height, radius, progress, enabled, color, bg_color, dpr)
 
     @classmethod
     def get_pixmap(cls, width: int, height: int, radius: int, progress: float,
-                   enabled: bool, color: str, theme, dpr: float) -> QPixmap:
+                   enabled: bool, color: str, bg_color: str, theme, dpr: float) -> QPixmap:
         """获取或创建缓存的 QPixmap（不包含文本）"""
-        key = cls.get_cache_key(width, height, radius, progress, enabled, color, dpr)
+        key = cls.get_cache_key(width, height, radius, progress, enabled, color, bg_color, dpr)
 
         if key in cls._cache:
             cls._cache.move_to_end(key)
@@ -51,9 +51,7 @@ class XProgressBarCache:
         painter = QPainter(pixmap)
         painter.setRenderHint(QPainter.Antialiasing)
 
-        bg_color = QColor(color)
-        bg_color.setAlphaF(0.1)
-        painter.setBrush(bg_color)
+        painter.setBrush(QColor(bg_color))
         painter.setPen(Qt.NoPen)
         painter.drawRoundedRect(0, 0, width, height, radius, radius)
 
@@ -134,7 +132,7 @@ class XCircleProgressCache:
         painter.setBrush(Qt.NoBrush)
         painter.drawEllipse(rect)
 
-        progress_color = QColor(color if enabled else theme.colors.text_3)
+        progress_color = QColor(color) if enabled else theme.semantic_qcolor("text.tertiary")
         pen.setColor(progress_color)
         painter.setPen(pen)
         painter.drawArc(rect, 90 * 16, -rotate_angle * 16)
@@ -166,12 +164,12 @@ class XProgressBarBase:
     def _get_color_map(self) -> dict:
         """获取颜色映射字典"""
         return {
-            'primary': theme_manager.colors.primary,
-            'success': theme_manager.colors.success,
-            'warning': theme_manager.colors.warning,
-            'danger': theme_manager.colors.danger,
-            'tertiary': theme_manager.colors.tertiary,
-            'secondary': theme_manager.colors.secondary,
+            'primary': theme_manager.color("primary"),
+            'success': theme_manager.color("success"),
+            'warning': theme_manager.color("warning"),
+            'danger': theme_manager.color("danger"),
+            'tertiary': theme_manager.color("icon.tertiary"),
+            'secondary': theme_manager.color("icon.secondary"),
         }
 
     def _parse_color(self, color) -> str:
@@ -432,7 +430,9 @@ class XProgressBar(QProgressBar, XProgressBarBase):
             display_progress = 1.0
         pixmap = XProgressBarCache.get_pixmap(
             width, height, radius, display_progress,
-            self.isEnabled(), self._color, theme_manager, dpr
+            self.isEnabled(), self._color,
+            theme_manager.semantic_color("fill.track", theme_manager.color("fill.track")),
+            theme_manager, dpr
         )
 
         painter = QPainter(self)
@@ -440,7 +440,7 @@ class XProgressBar(QProgressBar, XProgressBarBase):
 
         if text_visible:
             text = f"{int(self._current_progress * 100)}%"
-            text_color = QColor(theme_manager.colors.text_2 if enabled else theme_manager.text_3)
+            text_color = theme_manager.semantic_qcolor("text.secondary" if enabled else "text.tertiary")
             painter.setPen(text_color)
 
             font = theme_manager.get_font("size_s", "weight_medium")
@@ -488,7 +488,7 @@ class XCircleProgress(QProgressBar, XProgressBarBase):
         self.setAttribute(Qt.WA_StaticContents, True)
         self._size = size
         self._color = self._parse_color(color)
-        self._bg_color = theme_manager.colors.fill
+        self._bg_color = theme_manager.semantic_color("fill.track", theme_manager.color("fill.track"))
         self._animation_enabled = animation_enabled
         self._current_progress = value / maximum if maximum > 0 else 0
         self._target_progress = self._current_progress
@@ -578,7 +578,7 @@ class XCircleProgress(QProgressBar, XProgressBarBase):
             text = f"{int(self._current_progress * 100)}%"
             font = theme_manager.get_font('size_m', "weight_semibold")
             painter.setFont(font)
-            painter.setPen(QColor(theme_manager.colors.text_2))
+            painter.setPen(theme_manager.semantic_qcolor("text.secondary"))
 
             text_rect = QRectF(
                 stroke_width * 2, stroke_width * 2,

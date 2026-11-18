@@ -4,7 +4,7 @@ QWidget#xcard-base {
 }
 
 QWidget#xcard-container {
-    background: {bg_1};
+    background: {bg_surface};
     border: 1px solid transparent;
     border-radius: {radius_m};
 }
@@ -12,17 +12,17 @@ QWidget#xcard-container {
 
 
 QWidget#xcard-shadow {
-    background: {bg_1};
-    border: 1px solid {border};
+    background: {bg_surface};
+    border: 1px solid {border_default};
     border-radius: {radius_m};
 }
 
 QWidget#xcard-shadow:hover {
-    border-color: {text_3};
+    border-color: {text_tertiary};
 }
 
 QWidget#xcard-header {
-    background: {fill_alpha_1};
+    background: transparent;
     border: none;
     border-top-left-radius: {radius_m};
     border-top-right-radius: {radius_m};
@@ -43,3 +43,9 @@ QWidget#xcard-group-shadow {
     border: none;
 }
 
+
+
+/* Per-widget background overrides */
+QWidget#xcard-container[bgMode="surface"] { background-color: {bg_surface}; }
+QWidget#xcard-container[bgMode="canvas"] { background-color: {bg_canvas}; }
+QWidget#xcard-container[bgMode="transparent"] { background-color: transparent; }

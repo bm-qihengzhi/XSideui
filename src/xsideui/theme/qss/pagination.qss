@@ -8,7 +8,7 @@ QPushButton#xpagination-page-btn {
     background: transparent;
     border: 1px solid transparent;
     border-radius: {radius_s};
-    color: {text_1};
+    color: {text_primary};
     font-size: {font_size_s};
     padding: {spacing_xs} {spacing_s};
     font-size: {font_size_s};
@@ -16,15 +16,15 @@ QPushButton#xpagination-page-btn {
 }
 
 QPushButton#xpagination-page-btn:hover {
-    background: {primary_alpha_3};
+    background: {primary_bg};
     padding: {spacing_xs} {spacing_s};
-    color: {text_1};
+    color: {text_primary};
 
 }
 
 QPushButton#xpagination-page-btn:checked {
     background: {primary};
-    color: #ffffff;
+    color: {text_inverse};
     border-color: transparent;
 }
 

@@ -6,6 +6,8 @@ QStyleSheetStyle 渲染成 1.25/1.5 物理像素的软边，圆角处尤其明�
 缩放的同时让边框清晰。
 """
 
+import math
+
 from ..utils.qt_compat import Qt, QWidget, QPainter, QColor, QPainterPath, QRectF, QPen, QEvent
 from ..theme import theme_manager
 
@@ -25,6 +27,29 @@ def alpha_color(color, alpha: float) -> QColor:
     if c.isValid():
         c.setAlphaF(max(0.0, min(1.0, float(alpha))))
     return c
+
+
+def _round_physical(value: float) -> int:
+    """按 Qt 常见的半入规则把物理像素坐标取整。"""
+    return int(math.floor(float(value) + 0.5))
+
+
+def _floor_physical(value: float) -> int:
+    """向内取整，确保边框不会越过实际可绘制区域。"""
+    return int(math.floor(float(value)))
+
+
+def _snap_rect_physical(rect, dpr: float) -> QRectF:
+    """按边框绘制使用的半入规则对齐矩形。"""
+    dpr = float(dpr or 1.0)
+    if dpr <= 0:
+        return QRectF(rect)
+    return QRectF(
+        _floor_physical(rect.x() * dpr) / dpr,
+        _floor_physical(rect.y() * dpr) / dpr,
+        _floor_physical(rect.width() * dpr) / dpr,
+        _floor_physical(rect.height() * dpr) / dpr,
+    )
 
 
 def snap_width(logical_width: float, dpr: float) -> float:
@@ -92,35 +117,69 @@ def _device_pixel_ratio(painter: QPainter) -> float:
         return 1.0
 
 
+def _snapped_border_geometry(rect, dpr, width_px, radii):
+    """返回边框中心线矩形与圆角半径，全部对齐到物理像素。"""
+    dpr = float(dpr or 1.0)
+    if dpr <= 0:
+        dpr = 1.0
+
+    source = QRectF(rect)
+    x = _floor_physical(source.x() * dpr)
+    y = _floor_physical(source.y() * dpr)
+    w = max(1, _floor_physical(source.width() * dpr))
+    h = max(1, _floor_physical(source.height() * dpr))
+
+    width_px = max(1, _round_physical(width_px))
+    width_px = min(width_px, max(1, min(w, h) // 2))
+
+    center = QRectF(
+        (x + width_px / 2.0) / dpr,
+        (y + width_px / 2.0) / dpr,
+        max(0, w - width_px) / dpr,
+        max(0, h - width_px) / dpr,
+    )
+
+    # 圆角保留浮点物理半径，避免整数化后局部变粗、变深。
+    radius_px = tuple(max(0.0, float(value) * dpr) for value in radii)
+    center_radii = tuple(
+        max(0.0, value - width_px / 2.0) / dpr for value in radius_px
+    )
+    return center, center_radii
+
+
 def draw_rounded_border(painter: QPainter, rect, radius, color, width_px=None, width_logical=None):
     """绘制圆角边框环。
 
     width_px: 明确的物理像素宽度（最高优先级）。
-    width_logical: 设计逻辑宽度；未指定 width_px 时按当前 DPR 取整为物理像素，
-        保证边框落在整像素网格上。默认 1 逻辑像素。
+    width_logical: 设计逻辑宽度；未指定 width_px 时按当前 DPR 取整为物理像素。
+        都不传时按 1 物理像素绘制，不随 DPR 放大（UI_GUIDELINES §7.5）。
     """
     if color is None:
         return
 
     dpr = _device_pixel_ratio(painter)
     if width_px is None:
-        logical = 1.0 if width_logical is None else float(width_logical)
-        width_px = max(1, int(round(logical * dpr)))
-    t = float(width_px) / dpr
-    if t <= 0:
+        if width_logical is None:
+            width_px = 1
+        else:
+            width_px = max(1, _round_physical(float(width_logical) * dpr))
+    if width_px <= 0:
         return
 
-    outer = QRectF(rect)
-    inner = outer.adjusted(t, t, -t, -t)
     radii = _normalize_radii(radius)
-    inner_radii = tuple(max(0.0, r - t) for r in radii)
+    center, center_radii = _snapped_border_geometry(rect, dpr, width_px, radii)
+    path = _corner_path(center, *center_radii)
 
-    outer_path = _corner_path(outer, *radii)
-    inner_path = _corner_path(inner, *inner_radii)
+    pen = QPen(QColor(color))
+    pen.setWidthF(float(width_px) / dpr)
+    pen.setJoinStyle(Qt.RoundJoin)
+    pen.setCapStyle(Qt.FlatCap)
 
     painter.save()
     painter.setRenderHint(QPainter.Antialiasing, True)
-    painter.fillPath(outer_path.subtracted(inner_path), QColor(color))
+    painter.setPen(pen)
+    painter.setBrush(Qt.NoBrush)
+    painter.drawPath(path)
     painter.restore()
 
 
@@ -132,21 +191,19 @@ def draw_dashed_border(painter: QPainter, rect, radius, color, width_px=None, wi
     dpr = _device_pixel_ratio(painter)
     if width_px is None:
         logical = 2.0 if width_logical is None else float(width_logical)
-        width_px = max(1, int(round(logical * dpr)))
-    t = float(width_px) / dpr
-    if t <= 0:
+        width_px = max(1, _round_physical(logical * dpr))
+    if width_px <= 0:
         return
 
     radii = _normalize_radii(radius)
-    inset = t / 2.0
-    path = _corner_path(
-        QRectF(rect).adjusted(inset, inset, -inset, -inset),
-        *(max(0.0, r - inset) for r in radii)
-    )
+    center, center_radii = _snapped_border_geometry(rect, dpr, width_px, radii)
+    path = _corner_path(center, *center_radii)
 
+    t = float(width_px) / dpr
     pen = QPen(QColor(color))
     pen.setWidthF(t)
     pen.setStyle(Qt.DashLine)
+    pen.setJoinStyle(Qt.RoundJoin)
     pen.setCapStyle(Qt.FlatCap)
 
     painter.save()
@@ -157,18 +214,46 @@ def draw_dashed_border(painter: QPainter, rect, radius, color, width_px=None, wi
     painter.restore()
 
 
+def draw_hairline(painter: QPainter, x1: float, x2: float, y: float, color, dpr: float = None):
+    """在物理像素网格上绘制 1 物理像素水平线。
+
+    QSS 的 1px 边框和逻辑坐标下的 1px 画笔在 125% / 150% 下会占 2 个物理像素，
+    列表/表格分隔线统一走这里，保证任意 DPR 都只占 1 个物理像素。
+
+    Args:
+        painter: 当前绘制器（逻辑坐标）
+        x1 / x2: 线段左右端点（逻辑坐标，x2 为包含端点）
+        y: 线段所在的逻辑行
+        color: 线色
+        dpr: 设备像素比，默认从 painter 读取
+    """
+    ratio = float(dpr if dpr is not None else _device_pixel_ratio(painter))
+    if ratio <= 0:
+        ratio = 1.0
+    left = int(round(min(x1, x2) * ratio))
+    right = int(round(max(x1, x2) * ratio))
+    width = max(1, right - left)
+    top = int(math.floor(float(y) * ratio))
+
+    painter.save()
+    painter.setRenderHint(QPainter.Antialiasing, False)
+    painter.scale(1.0 / ratio, 1.0 / ratio)
+    painter.fillRect(QRectF(left, top, width, 1), QColor(color))
+    painter.restore()
+
+
 SIZE_RADIUS_KEY = {"large": "l", "default": "m", "small": "s", "mini": "s"}
 
 
 def input_state_color(widget):
     """输入类控件的状态边框色：disabled / focus / hover / normal"""
     if not widget.isEnabled():
-        return theme_manager.colors.border
+        return theme_manager.semantic_color("border.disabled", theme_manager.color("border.default"))
     if widget.hasFocus():
-        return theme_manager.colors.primary
+        return theme_manager.semantic_color("border.focus", theme_manager.color("primary"))
     if widget.underMouse():
-        return theme_manager.colors.text_2
-    return theme_manager.colors.border
+        return theme_manager.semantic_color("border.hover", theme_manager.color("text.secondary"))
+    return theme_manager.semantic_color("border.default", theme_manager.color("border.default"))
 
 
 def install_input_border(widget, radius=None):
@@ -192,7 +277,7 @@ class XBorderOverlay(QWidget):
     重绘时求值，便于跟随 hover/focus/disabled 等状态。
     """
 
-    def __init__(self, parent, radius=6.0, color=None, width_px=None, width_logical=1.0, dashed=False, gap=None):
+    def __init__(self, parent, radius=6.0, color=None, width_px=None, width_logical=None, dashed=False, gap=None, top_inset=None):
         super().__init__(parent)
         self._radius = radius
         self._color = color
@@ -200,6 +285,7 @@ class XBorderOverlay(QWidget):
         self._width_logical = width_logical
         self._dashed = dashed
         self._gap = gap
+        self._top_inset = top_inset
 
         self.setAttribute(Qt.WA_TransparentForMouseEvents, True)
         self.setAttribute(Qt.WA_NoSystemBackground, True)
@@ -232,6 +318,10 @@ class XBorderOverlay(QWidget):
 
     def set_gap(self, gap):
         self._gap = gap
+        self.update()
+
+    def set_top_inset(self, top_inset):
+        self._top_inset = top_inset
         self.update()
 
     def _on_theme_changed(self, *args):
@@ -274,6 +364,7 @@ class XBorderOverlay(QWidget):
             color = self._value(self._color)
             dashed = bool(self._value(self._dashed))
             gap = self._value(self._gap)
+            top_inset = self._value(self._top_inset)
         except Exception:
             return
 
@@ -282,19 +373,24 @@ class XBorderOverlay(QWidget):
 
         painter = QPainter(self)
         if gap is not None:
+            dpr = _device_pixel_ratio(painter)
             clip = QPainterPath()
             clip.addRect(QRectF(self.rect()))
             gap_path = QPainterPath()
-            gap_path.addRect(QRectF(gap))
+            gap_path.addRect(_snap_rect_physical(QRectF(gap), dpr))
             painter.setClipPath(clip.subtracted(gap_path))
+
+        draw_rect = QRectF(self.rect())
+        if top_inset is not None:
+            draw_rect.setTop(draw_rect.top() + max(0.0, float(top_inset)))
 
         if dashed:
             draw_dashed_border(
-                painter, self.rect(), radius, color,
+                painter, draw_rect, radius, color,
                 self._width_px, self._width_logical,
             )
         else:
             draw_rounded_border(
-                painter, self.rect(), radius, color,
+                painter, draw_rect, radius, color,
                 self._width_px, self._width_logical,
             )

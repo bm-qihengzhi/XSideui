@@ -1,6 +1,6 @@
 QTextEdit#xtextedit {
-    background-color: {bg_2};
-    color: {text_1};
+    background-color: {bg_surface};
+    color: {text_primary};
     border: 1px solid transparent;
     border-radius: {radius_m};
     padding: {spacing_s};
@@ -17,8 +17,8 @@ QTextEdit#xtextedit:focus {
 }
 
 QTextEdit#xtextedit:disabled {
-    background-color: {primary_fill_3};
-    color: {text_3};
+    background-color: {bg_canvas};
+    color: {text_tertiary};
     border-color: transparent;
 }
 
@@ -31,13 +31,13 @@ QTextEdit#xtextedit QScrollBar:vertical {
 }
 
 QTextEdit#xtextedit QScrollBar::handle:vertical {
-    background: {text_1_alpha_1};
+    background: {scrollbar_thumb};
     min-height: 30px;
     border-radius: 3px;
 }
 
 QTextEdit#xtextedit QScrollBar::handle:vertical:hover {
-    background: {text_1_alpha_2};
+    background: {scrollbar_thumb_hover};
 }
 
 QTextEdit#xtextedit QScrollBar::add-line:vertical,
@@ -59,13 +59,13 @@ QTextEdit#xtextedit QScrollBar:horizontal {
 }
 
 QTextEdit#xtextedit QScrollBar::handle:horizontal {
-    background: {text_1_alpha_1};
+    background: {scrollbar_thumb};
     min-width: 30px;
     border-radius: 3px;
 }
 
 QTextEdit#xtextedit QScrollBar::handle:horizontal:hover {
-    background: {text_1_alpha_2};
+    background: {scrollbar_thumb_hover};
 }
 
 QTextEdit#xtextedit QScrollBar::add-line:horizontal,
@@ -77,3 +77,9 @@ QTextEdit#xtextedit QScrollBar::add-page:horizontal,
 QTextEdit#xtextedit QScrollBar::sub-page:horizontal {
     background: none;
 }
+
+
+/* Per-widget background overrides */
+QTextEdit#xtextedit[bgMode="surface"] { background-color: {bg_surface}; }
+QTextEdit#xtextedit[bgMode="canvas"] { background-color: {bg_canvas}; }
+QTextEdit#xtextedit[bgMode="transparent"] { background-color: transparent; }

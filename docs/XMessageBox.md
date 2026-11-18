@@ -12,6 +12,30 @@
 from xsideui import XMessageBox
 ```
 
+## 构造函数
+
+```python
+XMessageBox(
+    title="提示",
+    text="",
+    icon: IconName = None,
+    color: XColor = XColor.SECONDARY,
+    parent=None,
+    background=None,
+)
+```
+
+| 参数 | 类型 | 默认值 | 说明 |
+|------|------|--------|------|
+| `title` | str | "提示" | 消息框标题 |
+| `text` | str | "" | 消息文本 |
+| `icon` | IconName / None | None | 标题栏/窗口图标；None 不显示 |
+| `color` | XColor / str | XColor.SECONDARY | 图标语义色 |
+| `parent` | QWidget | None | 父组件 |
+| `background` | str / None | None | 背景覆盖，继承 XDialog API |
+
+消息框默认隐藏最小化、最大化和主题切换按钮。
+
 ## 静态方法
 
 ### `information(parent, title, text, widget=None, layout=None, on_confirm=None)`
@@ -112,7 +136,7 @@ XMessageBox.information(
 )
 
 # 使用实例方法
-msg_box = XMessageBox("标题", "内容", parent)
+msg_box = XMessageBox("标题", "内容", parent=parent)
 msg_box.add_custom_widget(XLineEdit()).add_custom_widget(XSwitch())
 msg_box.exec_()
 ```
@@ -125,3 +149,23 @@ msg_box.exec_()
 - ✅ 文本可选择，方便复制
 - ✅ 自动换行显示长文本
 - ✅ 自动适配主题
+
+## 背景覆盖
+
+构造函数支持 `background=None`，也可以实例级修改：
+
+```python
+widget.set_background("surface")      # 默认表面
+widget.set_background("canvas")       # 画布
+widget.set_background("transparent")  # 透明，继承父级
+widget.set_background("#RRGGBB")      # 自定义颜色
+widget.set_background(None)           # 恢复默认
+widget.background()                   # 读取当前设置
+```
+
+背景模式会跟随明暗主题切换；自定义颜色只在当前实例生效。
+
+## 主题与图标
+
+`icon + color` 使用 `IconName + XColor` 语义 token，主题切换后自动更新；外部 QIcon 保持静态。
+

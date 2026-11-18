@@ -75,7 +75,7 @@ class XTabBar(QTabBar):
         painter.setRenderHint(QPainter.Antialiasing)
         painter.setRenderHint(QPainter.SmoothPixmapTransform)
 
-        indicator_color = QColor(theme_manager.colors.primary)
+        indicator_color = QColor(theme_manager.color("primary"))
         painter.setBrush(indicator_color)
         painter.setPen(Qt.NoPen)
 

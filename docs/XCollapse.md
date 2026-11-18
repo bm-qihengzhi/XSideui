@@ -21,6 +21,7 @@ from xsideui import XCollapse, XCollapseGroup
 | `title` | str | "" | 标题文本 |
 | `expanded` | bool | False | 初始是否展开 |
 | `parent` | QWidget | None | 父组件 |
+| `background` | str / None | None | 实例背景覆盖 |
 
 ### 方法
 
@@ -36,6 +37,8 @@ from xsideui import XCollapse, XCollapseGroup
 | 信号 | 说明 |
 |------|------|
 | `state_changed(bool)` | 展开/收起时触发，参数为展开状态 |
+
+折叠箭头通过 `set_x_icon()` 更新：收起为 RIGHT，展开为 DOWN；主题切换后仍保持正确方向。
 
 ## XCollapseGroup
 
@@ -90,3 +93,19 @@ panel.collapse()
 - ✅ 手风琴模式（同时只能展开一个）
 - ✅ 灵活布局（支持添加任意组件和布局）
 - ✅ 状态监听
+
+## 背景覆盖
+
+构造函数支持 `background=None`，也可以实例级修改：
+
+```python
+widget.set_background("surface")      # 默认表面
+widget.set_background("canvas")       # 画布
+widget.set_background("transparent")  # 透明，继承父级
+widget.set_background("#RRGGBB")      # 自定义颜色
+widget.set_background(None)           # 恢复默认
+widget.background()                   # 读取当前设置
+```
+
+背景模式会跟随明暗主题切换；自定义颜色只在当前实例生效。
+

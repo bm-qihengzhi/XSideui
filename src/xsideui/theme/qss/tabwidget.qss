@@ -6,8 +6,8 @@ QTabWidget#xtabwidget {
 
 /* 内容区域 - 横向布局 */
 QTabWidget#xtabwidget::pane {
-    border-top: 1px solid {border};
-    background-color: {bg_0};
+    border-top: 1px solid {border_default};
+    background-color: {bg_surface};
     margin-top: -1px;
     padding: {spacing_s} 0px;
 }
@@ -29,7 +29,7 @@ QTabBar#xtabbar::tab {
     margin-right: {spacing_xs};
     font-family: {font_family};
     font-size: {font_size_m};
-    color: {text_0};
+    color: {text_strong};
     min-width: 70px;
     min-height: 32px;
 

@@ -9,17 +9,17 @@ QScrollBar:vertical {
 }
 
 QScrollBar::handle:vertical {
-    background: {text_1_alpha_2};
-    border-radius: {radius_s};
+    background: {scrollbar_thumb};
+    border-radius: 3px;
     min-height: 30px;
 }
 
 QScrollBar::handle:vertical:hover {
-    background: {text_1_alpha_3};
+    background: {scrollbar_thumb_hover};
 }
 
 QScrollBar::handle:vertical:pressed {
-    background: {text_1_alpha_8};
+    background: {scrollbar_thumb_pressed};
 }
 
 QScrollBar::add-line:vertical,
@@ -43,17 +43,17 @@ QScrollBar:horizontal {
 }
 
 QScrollBar::handle:horizontal {
-    background: {text_1_alpha_2};
-    border-radius: {radius_s};
+    background: {scrollbar_thumb};
+    border-radius: 3px;
     min-width: 30px;
 }
 
 QScrollBar::handle:horizontal:hover {
-    background: {text_1_alpha_3};
+    background: {scrollbar_thumb_hover};
 }
 
 QScrollBar::handle:horizontal:pressed {
-    background: {text_1_alpha_8};
+    background: {scrollbar_thumb_pressed};
 }
 
 QScrollBar::add-line:horizontal,

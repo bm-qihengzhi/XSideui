@@ -1,5 +1,5 @@
 QListWidget#XListWidget {
-    background-color: {bg_1};
+    background-color: {bg_surface};
     border: none;
     border-radius: {radius_m};
     font-family: {font_family};
@@ -14,19 +14,25 @@ QListWidget#XListWidget[hasBorder="true"] {
 
 /* 左右留白由 item delegate 控制（QSS item padding 不会移动文本） */
 QListWidget#XListWidget::item {
-    color: {text_1};
+    color: {text_primary};
     text-align: left;
     padding: {spacing_m} 0px;
 }
 
 QListWidget#XListWidget::item:hover {
-    background-color: {fill_alpha_1};
+    background-color: transparent;
 }
 
 QListWidget#XListWidget::item:selected {
-    background-color: {primary_alpha_1};
+    background-color: transparent;
 }
 
 QWidget#XListWidgetEmpty {
     background: transparent;
 }
+
+
+/* Per-widget background overrides */
+QListWidget#XListWidget[bgMode="surface"] { background-color: {bg_surface}; }
+QListWidget#XListWidget[bgMode="canvas"] { background-color: {bg_canvas}; }
+QListWidget#XListWidget[bgMode="transparent"] { background-color: transparent; }

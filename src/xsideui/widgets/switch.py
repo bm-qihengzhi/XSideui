@@ -12,7 +12,6 @@ from ..theme import theme_manager
 from ..xenum import XColor, XSize
 
 # 常量
-THUMB_COLOR_ENABLED = "#f5f5f5"
 ANIMATION_DURATION = 200
 PADDING = 3
 TRACK_MARGIN = 3
@@ -25,24 +24,10 @@ def _parse_enum_value(value, enum_class):
 
 
 def _parse_color(color):
-    """解析颜色"""
-    if not color:
-        return theme_manager.colors.primary
-
+    """Parse a component color into a valid QColor."""
     if isinstance(color, XColor):
         color = color.value
-
-    colors = theme_manager.colors
-    color_map = {
-        'primary': colors.primary,
-        'secondary': colors.secondary,
-        'tertiary': colors.tertiary,
-        'success': colors.success,
-        'warning': colors.warning,
-        'danger': colors.danger,
-    }
-
-    return color_map.get(color.lower(), color)
+    return theme_manager.color_qcolor(color or "primary", theme_manager.color("primary"))
 
 
 class OnlySwitch(QAbstractButton):
@@ -172,14 +157,14 @@ class OnlySwitch(QAbstractButton):
 
     def _get_colors(self):
         """获取当前状态的颜色"""
-        colors = theme_manager.colors
+        track_color = theme_manager.semantic_color("fill.track", theme_manager.color("fill.track"))
 
         if not self.isEnabled():
-            return {'track': colors.fill, 'thumb': colors.text_1}
+            return {'track': track_color, 'thumb': theme_manager.semantic_qcolor("text.disabled")}
 
         return {
-            'track': self._color if self.isChecked() else colors.fill,
-            'thumb': THUMB_COLOR_ENABLED if self.isChecked() else colors.text_1
+            'track': self._color if self.isChecked() else track_color,
+            'thumb': theme_manager.color("text.inverse") if self.isChecked() else theme_manager.semantic_qcolor("text.primary")
         }
 
     def paintEvent(self, event):
@@ -289,7 +274,7 @@ class XSwitch(QWidget):
         self.label.set_font_size(font_size)
         self.label.set_weight(500)
         self.label.set_color(
-            theme_manager.colors.text_1 if self.isEnabled() else theme_manager.colors.text_disabled
+            theme_manager.color("text.primary") if self.isEnabled() else theme_manager.color("text.disabled")
         )
         self.main_layout.setAlignment(self.switch, Qt.AlignVCenter)
         self.main_layout.setAlignment(self.label, Qt.AlignVCenter)

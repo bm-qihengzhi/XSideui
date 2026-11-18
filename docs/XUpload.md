@@ -17,7 +17,7 @@
 ## 快速开始
 
 ```python
-from src.xsideui.widgets import XUpload
+from xsideui import XUpload
 
 # 基础用法
 upload = XUpload()
@@ -38,6 +38,7 @@ XUpload(
     icon_size: int = 48,                # 上传图标尺寸（像素）
     show_border: bool = True,           # 是否显示边框
     parent: QWidget = None,
+    background=None,                    # 实例背景覆盖
 )
 ```
 
@@ -156,3 +157,19 @@ python example/xupload_example.py
 4. 混合模式下点击组件会弹出菜单，可选择“文件”或“文件夹”后再打开对应选择器
 4. 扫描过程中会显示"解析路径中..."状态
 5. 拖入路径类型与 `mode` 不匹配时（如文件夹模式拖入文件），不会启动扫描，并通过 `file_error` 发出提示
+
+## 背景覆盖
+
+构造函数支持 `background=None`，也可以实例级修改：
+
+```python
+widget.set_background("surface")      # 默认表面
+widget.set_background("canvas")       # 画布
+widget.set_background("transparent")  # 透明，继承父级
+widget.set_background("#RRGGBB")      # 自定义颜色
+widget.set_background(None)           # 恢复默认
+widget.background()                   # 读取当前设置
+```
+
+背景模式会跟随明暗主题切换；自定义颜色只在当前实例生效。
+

@@ -245,7 +245,7 @@ class XPagination(QWidget):
         btn._border_overlay = XBorderOverlay(
             btn,
             radius=lambda: theme_radius("s"),
-            color=lambda b=btn: theme_manager.colors.primary if b.isChecked() else None,
+            color=lambda b=btn: theme_manager.color("primary") if b.isChecked() else None,
         )
         btn.toggled.connect(btn._border_overlay.update)
         self.page_buttons.append(btn)

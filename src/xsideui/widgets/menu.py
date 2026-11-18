@@ -1,14 +1,30 @@
 from typing import Callable, Optional, Union
-from ..utils.qt_compat import (QMenu, QAction, QWidget, QApplication, QIcon, QCursor, Qt, QPoint, QEvent)
+from ..utils.qt_compat import (QMenu, QAction, QWidget, QApplication, QIcon, QCursor, Qt, QPoint, QEvent,
+                               exec_menu)
 from ..utils.border import XBorderOverlay, theme_radius
 from ..theme import theme_manager
 from ..i18n import XI18N
+from ..icon import XIcon
+from ..utils.background import BackgroundMixin
 
 
-class XMenu(QMenu):
+def _coerce_qicon(icon):
+    if isinstance(icon, QIcon):
+        return icon
+    if isinstance(icon, str):
+        return QIcon(icon)
+    icon_method = getattr(icon, "icon", None)
+    if callable(icon_method):
+        qicon = icon_method()
+        if isinstance(qicon, QIcon):
+            return qicon
+    raise TypeError("icon must be an XIcon, QIcon, or icon path string")
+
+
+class XMenu(QMenu, BackgroundMixin):
     """菜单组件"""
 
-    def __init__(self, title: str = "", parent=None):
+    def __init__(self, title: str = "", parent=None, background=None):
         """初始化菜单组件。
 
             Args:
@@ -31,14 +47,15 @@ class XMenu(QMenu):
         self._border_overlay = XBorderOverlay(
             self,
             radius=theme_radius("m"),
-            color=lambda: theme_manager.colors.border,
+            color=lambda: theme_manager.color("border.default"),
         )
+        self._init_background(background, self, "QMenu#xmenu")
 
 
     def add_action(
             self,
             text: str,
-            icon: Optional[Union[QIcon, str]] = None,
+            icon: Optional[Union[XIcon, QIcon, str]] = None,
             triggered: Optional[Callable] = None,
             shortcut: Optional[str] = None,
     ) -> QAction:
@@ -47,7 +64,8 @@ class XMenu(QMenu):
 
         Args:
             text: 菜单项文本或翻译键
-            icon: 菜单项图标，支持 QIcon 或图标路径字符串
+            icon: 菜单项图标，支持 XIcon、QIcon 或图标路径字符串。
+                传入 XIcon 时会跟随主题切换自动更新颜色。
             triggered: 菜单项点击回调函数
             shortcut: 快捷键字符串，如 "Ctrl+S"
 
@@ -57,9 +75,8 @@ class XMenu(QMenu):
         self._action_keys.append(text)
         translated = XI18N.x_tr(text)
 
-        if icon:
-            action_icon = QIcon(icon) if isinstance(icon, str) else icon
-            action = QAction(action_icon, translated, self)
+        if icon is not None:
+            action = QAction(_coerce_qicon(icon), translated, self)
         else:
             action = QAction(translated, self)
 
@@ -71,7 +88,7 @@ class XMenu(QMenu):
         self.addAction(action)
         return action
 
-    def add_submenu(self, title: str, icon: Optional[Union[QIcon, str]] = None) -> 'XMenu':
+    def add_submenu(self, title: str, icon: Optional[Union[XIcon, QIcon, str]] = None) -> 'XMenu':
         """
         便捷添加子菜单
 
@@ -79,7 +96,8 @@ class XMenu(QMenu):
 
         Args:
             title: 子菜单标题
-            icon: 子菜单图标，支持 QIcon 或图标路径字符串
+            icon: 子菜单图标，支持 XIcon、QIcon 或图标路径字符串。
+                传入 XIcon 时会跟随主题切换自动更新颜色。
 
         Returns:
             XMenu: 创建的子菜单对象
@@ -88,8 +106,8 @@ class XMenu(QMenu):
         translated = XI18N.x_tr(title)
 
         submenu = XMenu(translated, self)
-        if icon:
-            submenu.setIcon(QIcon(icon) if isinstance(icon, str) else icon)
+        if icon is not None:
+            submenu.setIcon(_coerce_qicon(icon))
         self.addMenu(submenu)
 
         return submenu
@@ -106,7 +124,7 @@ class XMenu(QMenu):
             QAction: 被触发的菜单项，如果没有则返回 None
         """
         if not widget:
-            return self.exec_(QCursor.pos())
+            return exec_menu(self, QCursor.pos())
 
         gp = widget.mapToGlobal(QPoint(0, widget.height()))
         target_pos = gp + offset
@@ -117,7 +135,7 @@ class XMenu(QMenu):
             if target_pos.y() + self.sizeHint().height() > available_geo.bottom():
                 target_pos.setY(gp.y() - widget.height() - self.sizeHint().height() - offset.y())
 
-        return self.exec_(target_pos)
+        return exec_menu(self, target_pos)
 
     def showEvent(self, event):
         """
@@ -128,6 +146,12 @@ class XMenu(QMenu):
         Args:
             event: 显示事件对象
         """
+        # Qt 6.7+ 的 windows11 style 会给菜单 popup 自动挂 QGraphicsDropShadowEffect
+        # （blur 3 / offset 3,3），NoDropShadowWindowHint 不会移除它，
+        # 在透明圆角窗口上渲染出右下角黑色直角色块（QTBUG-134257），
+        # XMenu 自绘边框、禁用系统阴影，这里统一清掉
+        if self.graphicsEffect() is not None:
+            self.setGraphicsEffect(None)
         self.setMinimumWidth(max(self.width(), 160))
         super().showEvent(event)
 

@@ -7,9 +7,10 @@ from ..utils.qt_compat import (
 from ..utils.border import XBorderOverlay, theme_radius
 from ..theme import theme_manager
 from .label import XLabel
+from ..utils.background import BackgroundMixin
 
 
-class XPopover(QWidget):
+class XPopover(QWidget, BackgroundMixin):
     """
     高级气泡卡片组件
     
@@ -38,6 +39,7 @@ class XPopover(QWidget):
             content: str = None,
             placement: Union[Placement, str] = Placement.TOP,
             trigger: Union[Trigger, str] = Trigger.HOVER,
+            background=None,
     ):
         """
         初始化气泡卡片组件
@@ -65,6 +67,7 @@ class XPopover(QWidget):
 
         self.setMouseTracking(True)
         self._init_ui()
+        self._init_background(background, self.container, "QWidget#popover-container")
         QApplication.instance().installEventFilter(self)
 
     def _init_ui(self):
@@ -78,7 +81,7 @@ class XPopover(QWidget):
         self._border_overlay = XBorderOverlay(
             self.container,
             radius=theme_radius("m"),
-            color=lambda: theme_manager.colors.border,
+            color=lambda: theme_manager.color("border.default"),
         )
 
         container_layout = QVBoxLayout(self.container)
@@ -99,7 +102,9 @@ class XPopover(QWidget):
 
         shadow = QGraphicsDropShadowEffect(self)
         shadow.setBlurRadius(15)
-        shadow.setColor(QColor(0, 0, 0, 65))
+        shadow_color = QColor(theme_manager.color("shadow.color"))
+        shadow_color.setAlpha(65)
+        shadow.setColor(shadow_color)
         shadow.setOffset(0, 2)
         self.container.setGraphicsEffect(shadow)
 

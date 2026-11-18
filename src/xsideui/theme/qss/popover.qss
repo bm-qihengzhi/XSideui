@@ -4,14 +4,14 @@ QWidget#xpopover {
 }
 
 QWidget#popover-container {
-    background: {bg_2};
+    background: {bg_surface};
     border: 1px solid transparent;
     border-radius: {radius_m};
 }
 
 QLabel#title {
     background-color: transparent;
-    color: {text_1};
+    color: {text_primary};
     font-family: {font_family};
     font-size: {font_size_m};
     font-weight: {weight_medium};
@@ -20,9 +20,15 @@ QLabel#title {
 
 QLabel#content {
     background-color: transparent;
-    color: {text_1};
+    color: {text_primary};
     font-family: {font_family};
     font-size: {font_size_s};
     padding: 2px 0px;
 }
 
+
+
+/* Per-widget background overrides */
+QWidget#popover-container[bgMode="surface"] { background-color: {bg_surface}; }
+QWidget#popover-container[bgMode="canvas"] { background-color: {bg_canvas}; }
+QWidget#popover-container[bgMode="transparent"] { background-color: transparent; }

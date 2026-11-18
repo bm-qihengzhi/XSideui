@@ -4,13 +4,14 @@
 import re
 from ..utils.qt_compat import QFont, QSyntaxHighlighter, QTextCharFormat, QColor, QPlainTextEdit, Qt
 from ..utils.border import install_input_border
+from ..utils.background import BackgroundMixin
 from ..theme import theme_manager
 
 
-class XCodeBlock(QPlainTextEdit):
+class XCodeBlock(QPlainTextEdit, BackgroundMixin):
     """代码块组件，支持语法高亮和主题适配"""
 
-    def __init__(self, code: str = "", language: str = "python", parent=None):
+    def __init__(self, code: str = "", language: str = "python", parent=None, background=None):
         """初始化代码块。
 
             Args:
@@ -28,6 +29,7 @@ class XCodeBlock(QPlainTextEdit):
         self.setFont(self._get_code_font())
         self.highlighter = PythonHighlighter(self.document())
         self._border_overlay = install_input_border(self)
+        self._init_background(background, self, "QPlainTextEdit#xcodeblock")
 
 
     def _get_code_font(self):
@@ -73,15 +75,14 @@ class PythonHighlighter(QSyntaxHighlighter):
 
     def _setup_formats(self):
         """设置语法高亮格式"""
-        colors = theme_manager.colors
 
-        self.colors = {
-            "keyword": QColor(colors.code_keyword),
-            "string": QColor(colors.code_string),
-            "comment": QColor(colors.code_comment),
-            "function": QColor(colors.code_function),
-            "number": QColor(colors.code_number),
-            "operator": QColor(colors.code_operator),
+        self._syntax_colors = {
+            "keyword": QColor(theme_manager.color("code.keyword")),
+            "string": QColor(theme_manager.color("code.string")),
+            "comment": QColor(theme_manager.color("code.comment")),
+            "function": QColor(theme_manager.color("code.function")),
+            "number": QColor(theme_manager.color("code.number")),
+            "operator": QColor(theme_manager.color("code.operator")),
         }
 
         self.highlighting_rules.clear()
@@ -94,32 +95,32 @@ class PythonHighlighter(QSyntaxHighlighter):
             'try', 'while', 'with', 'yield', 'const'
         ]
         keyword_format = QTextCharFormat()
-        keyword_format.setForeground(self.colors["keyword"])
+        keyword_format.setForeground(self._syntax_colors["keyword"])
         for word in keywords:
             pattern = f'\\b{word}\\b'
             self.highlighting_rules.append((re.compile(pattern), keyword_format))
 
         string_format = QTextCharFormat()
-        string_format.setForeground(self.colors["string"])
+        string_format.setForeground(self._syntax_colors["string"])
         self.highlighting_rules.extend([
             (re.compile('"[^"\\\\]*(\\\\.[^"\\\\]*)*"'), string_format),
             (re.compile("'[^'\\\\]*(\\\\.[^'\\\\]*)*'"), string_format),
         ])
 
         comment_format = QTextCharFormat()
-        comment_format.setForeground(self.colors["comment"])
+        comment_format.setForeground(self._syntax_colors["comment"])
         self.highlighting_rules.append((re.compile('#.*'), comment_format))
 
         function_format = QTextCharFormat()
-        function_format.setForeground(self.colors["function"])
+        function_format.setForeground(self._syntax_colors["function"])
         self.highlighting_rules.append((re.compile('\\b[A-Za-z0-9_]+(?=\\()'), function_format))
 
         number_format = QTextCharFormat()
-        number_format.setForeground(self.colors["number"])
+        number_format.setForeground(self._syntax_colors["number"])
         self.highlighting_rules.append((re.compile('\\b\\d+\\b'), number_format))
 
         operator_format = QTextCharFormat()
-        operator_format.setForeground(self.colors["operator"])
+        operator_format.setForeground(self._syntax_colors["operator"])
         operators = ['=', '==', '!=', '<', '<=', '>', '>=', '\\+', '-', '\\*', '/', '//', '%', '\\*\\*', '\\+=', '-=',
                      '\\*=', '/=', '%=', '\\^', '\\|', '\\&', '\\~', '>>', '<<']
         for op in operators:

@@ -20,6 +20,7 @@ from xsideui import XComboBox
 | `border_visible` | bool | True | 是否显示边框 |
 | `searchable` | bool | False | 是否支持输入搜索（可编辑+自动补全） |
 | `parent` | QWidget | None | 父组件 |
+| `background` | str / None | None | 实例背景覆盖 |
 
 ## 方法
 
@@ -125,3 +126,23 @@ combo.currentIndexChanged.connect(lambda idx: print(f"选中: {combo.itemText(id
 - ✅ 悬停效果
 - ✅ 弹出层与组件间距
 - ✅ 弹出时不默认选中
+
+## 背景覆盖
+
+构造函数支持 `background=None`，也可以实例级修改：
+
+```python
+widget.set_background("surface")      # 默认表面
+widget.set_background("canvas")       # 画布
+widget.set_background("transparent")  # 透明，继承父级
+widget.set_background("#RRGGBB")      # 自定义颜色
+widget.set_background(None)           # 恢复默认
+widget.background()                   # 读取当前设置
+```
+
+背景模式会跟随明暗主题切换；自定义颜色只在当前实例生效。
+
+## 主题与图标
+
+`addItem(icon=XIcon.get(...).icon())` 使用 live QIcon，会跟随主题切换；外部普通 `QIcon` 或文件路径保持静态。下拉箭头由 `XArrowButton` 按绘制时 token 渲染。
+

@@ -25,7 +25,7 @@ class XmNavSimpleExample(XWidget):
 
     def _setup_ui(self):
         self.set_title("XNavSimple Demo-导航栏示例")
-        self.resize(500, 700)
+        self.resize(800, 600)
         # 1. 基础布局
         central_widget = QWidget()
         self.addWidget(central_widget)

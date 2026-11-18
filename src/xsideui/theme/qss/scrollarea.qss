@@ -17,7 +17,7 @@ QScrollArea#xscrollarea QScrollBar:vertical {
 }
 
 QScrollArea#xscrollarea QScrollBar::handle:vertical {
-    background-color: {fill_alpha_4};
+    background-color: {scrollbar_thumb};
     max-height: 100px;
     min-height: 40px;
     border-radius: 3px;
@@ -25,7 +25,7 @@ QScrollArea#xscrollarea QScrollBar::handle:vertical {
 }
 
 QScrollArea#xscrollarea QScrollBar::handle:vertical:hover {
-    background-color: {fill};
+    background-color: {scrollbar_thumb_hover};
 }
 
 QScrollArea#xscrollarea QScrollBar::add-line:vertical,
@@ -47,14 +47,14 @@ QScrollArea#xscrollarea QScrollBar:horizontal {
 }
 
 QScrollArea#xscrollarea QScrollBar::handle:horizontal {
-    background-color: {fill_alpha_6};
+    background-color: {scrollbar_thumb};
     min-width: 40px;
     border-radius: 3px;
     margin: 0px;
 }
 
 QScrollArea#xscrollarea QScrollBar::handle:horizontal:hover {
-    background-color: {fill_alpha_8};
+    background-color: {scrollbar_thumb_hover};
 }
 
 QScrollArea#xscrollarea QScrollBar::add-line:horizontal,

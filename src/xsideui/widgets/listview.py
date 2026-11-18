@@ -1,18 +1,29 @@
-"""XListView Component 基于 QListView 的列表视图组件
+"""XListView Component — 基于 QListView 的列表视图组件。
 
-提供更灵活的 Model/View 架构支持的列表视图组件，支持自定义委托和高效渲染。
+支持富内容列表项、徽章、尾部图标、自定义行高和空状态。
 """
 from typing import Union, Optional
 
-from ..utils.qt_compat import Qt, QListView, QAbstractItemView, QStyledItemDelegate, set_selection_rect_visible
-from ..utils.border import XBorderOverlay, theme_radius, alpha_color
-from ..utils.item_paint import paint_item
+from ..utils.qt_compat import (
+    Qt, QListView, QAbstractItemView, QStyledItemDelegate, QWidget, QPalette, QColor,
+    QVBoxLayout, QSize, QPixmap, QImage, QIcon, set_selection_rect_visible,
+)
+from ..utils.border import XBorderOverlay, theme_radius
+from ..utils.item_paint import paint_item, item_size_hint
+from ..utils.list_item import (
+    XListItemRole, XListBadge, normalize_row_heights,
+)
 from ..theme import theme_manager
-from ..xenum import XColor, XSize
+from ..i18n import tr
+from ..xenum import XColor
+from ..icon import XIcon, IconName
+from .label import XLabel
+from .image import XImage
+from ..utils.background import BackgroundMixin
 
 
 class _XListViewItemDelegate(QStyledItemDelegate):
-    """列表项委托：左右留白；不绘制分隔线。"""
+    """列表视图富内容 delegate。"""
 
     def paint(self, painter, option, index):
         view = self.parent()
@@ -25,39 +36,28 @@ class _XListViewItemDelegate(QStyledItemDelegate):
             painter,
             option,
             index,
-            separator=False,
-            alternate_bg=theme_manager.colors.bg_2 if alternate else None,
-            hover_bg=alpha_color(theme_manager.colors.fill, 0.1),
-            selected_bg=alpha_color(theme_manager.colors.primary, 0.1),
-            selected_hover_bg=alpha_color(theme_manager.colors.primary, 0.3),
-            text_color=theme_manager.colors.text_1,
-            selected_text_color=theme_manager.colors.primary,
+            separator=bool(getattr(view, "_separator_visible", False)),
+            alternate_bg=theme_manager.semantic_qcolor("fill.row_alternate") if alternate else None,
+            hover_bg=theme_manager.semantic_qcolor("fill.row_hover"),
+            selected_bg=theme_manager.semantic_qcolor("fill.row_selected"),
+            selected_hover_bg=theme_manager.semantic_qcolor("fill.row_selected"),
+            text_color=theme_manager.semantic_qcolor("text.primary"),
+            selected_text_color=theme_manager.semantic_qcolor("text.primary"),
+            selection_bar=True,
+            selection_bar_color=theme_manager.semantic_qcolor("icon.active"),
+            row_heights=getattr(view, "_row_heights", None),
+        )
+
+    def sizeHint(self, option, index):
+        view = self.parent()
+        return item_size_hint(
+            index,
+            row_heights=getattr(view, "_row_heights", None),
         )
 
 
-class XListView(QListView):
-    """ListView Component 基于 QListView 的列表视图组件
-
-    一个基于 Qt Model/View 架构的列表视图组件，提供高性能的列表渲染，
-    支持自定义委托、多种选择模式和拖拽操作。
-
-    Features:
-        - Model/View 架构支持（与 XListWidget 的区别）
-        - 属性驱动样式 (QSS Property-driven)
-        - 自动感知明暗主题切换
-        - 支持链式调用 API
-        - 多种选择模式支持
-
-    Args:
-        show_border: 是否显示组件外边框。默认 True。
-        selection_mode: 选择模式，默认单选。
-            - SingleSelection: 单选
-            - MultiSelection: 多选
-            - ExtendedSelection: 扩展多选（Ctrl/Shift）
-            - NoSelection: 禁止选择
-        drag_enabled: 是否启用拖拽。默认 False。
-        parent: 父级组件。
-    """
+class XListView(QListView, BackgroundMixin):
+    """支持富内容列表项的 QListView。"""
 
     def __init__(
             self,
@@ -65,171 +65,339 @@ class XListView(QListView):
             selection_mode: QAbstractItemView.SelectionMode = QAbstractItemView.SingleSelection,
             drag_enabled: bool = False,
             show_alternating_colors: bool = False,
-            parent=None
+            parent=None,
+            row_height=None,
+            empty_text: str = None,
+            empty_subtext: str = "",
+            empty_icon=IconName.EMOTION_HAPPY,
+            empty_icon_size: int = 32,
+            separator_visible: bool = False,
+            background=None,
     ):
-        """初始化列表视图组件
-
-        Args:
-            show_border: 是否显示边框。默认 True。
-            selection_mode: 选择模式。可选值：
-                - QAbstractItemView.SingleSelection（单选，默认）
-                - QAbstractItemView.MultiSelection（多选）
-                - QAbstractItemView.ExtendedSelection（扩展多选）
-                - QAbstractItemView.ContiguousSelection（连续多选）
-                - QAbstractItemView.NoSelection（禁止选择）
-            drag_enabled: 是否启用拖拽。默认 False。
-            show_alternating_colors: 是否显示交替行颜色。默认 False。
-            parent: 父级组件。
-        """
         super().__init__(parent)
+        # 斑马纹由 delegate 用 fill.row_alternate 绘制，屏蔽调色板自带底色
+        palette = self.palette()
+        palette.setColor(QPalette.AlternateBase, QColor(0, 0, 0, 0))
+        self.setPalette(palette)
         self._show_border = show_border
         self._selection_mode = selection_mode
         self._drag_enabled = drag_enabled
         self._show_alternating_colors = show_alternating_colors
+        self._separator_visible = bool(separator_visible)
+        self._row_heights = normalize_row_heights(row_height)
+
+        self._empty_text = empty_text if empty_text is not None else tr("Empty Data")
+        self._empty_subtext = empty_subtext
+        self._empty_icon_value = empty_icon
+        self._empty_icon_size = max(1, int(empty_icon_size))
+        self._empty_screen_handle = None
 
         self.setObjectName("XListView")
         self.setAttribute(Qt.WA_StyledBackground, True)
-
         self._init_properties()
         self._apply_properties()
         self.setItemDelegate(_XListViewItemDelegate(self))
+        self._init_empty_state()
         self._border_overlay = XBorderOverlay(
             self,
             radius=lambda: theme_radius("m"),
-            color=lambda: theme_manager.colors.border if self._show_border else None,
+            color=lambda: theme_manager.color("border.default") if self._show_border else None,
         )
+        self._init_background(background, self, "QListView#XListView")
+        self._update_empty_state()
+        theme_manager.theme_changed.connect(self._refresh_empty_icon)
 
     def _init_properties(self):
-        """初始化基本属性"""
-        # 框架样式
+        """初始化基本属性。"""
         self.setFrameShape(QListView.NoFrame)
-
-        # 滚动模式 - 像素级滚动，更平滑
         self.setVerticalScrollMode(QAbstractItemView.ScrollPerPixel)
         self.setHorizontalScrollMode(QAbstractItemView.ScrollPerPixel)
-
-        # 滚动条策略
         self.setVerticalScrollBarPolicy(Qt.ScrollBarAsNeeded)
         self.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
-
-        # 选择模式
         self.setSelectionMode(self._selection_mode)
-
-        # 焦点策略
         self.setFocusPolicy(Qt.NoFocus)
-
-        # 拖拽设置
         self.setDragEnabled(self._drag_enabled)
-        self.setAcceptDrops(True)
-        self.setDropIndicatorShown(True)
-        self.setDragDropMode(QAbstractItemView.NoDragDrop)
-
-        # 交替行颜色
+        self.setAcceptDrops(self._drag_enabled)
+        self.setDropIndicatorShown(self._drag_enabled)
+        self.setDragDropMode(
+            QAbstractItemView.DragOnly if self._drag_enabled else QAbstractItemView.NoDragDrop
+        )
         self.setAlternatingRowColors(self._show_alternating_colors)
-
-        # 网格线 - 不设置，使用默认无网格
-        # 如需设置网格大小，调用 set_grid_size(w, h)
-
-        # 拖拽选择矩形（兼容 PySide2/PySide6）
+        self.setUniformItemSizes(False)
         set_selection_rect_visible(self, True)
 
     def _apply_properties(self):
-        """应用属性到样式系统"""
+        """应用属性样式。"""
         self.set_show_border(self._show_border)
         self.setProperty("alternatingColors", str(self._show_alternating_colors).lower())
 
     def _update_style(self):
-        """刷新 QSS 样式"""
+        """刷新 QSS 样式。"""
         self.style().unpolish(self)
         self.style().polish(self)
         self.viewport().update()
 
-    # ==================== 公共 API ====================
+    def _layout_changed(self, *args):
+        """行高或内容布局变化。"""
+        self.doItemsLayout()
+        self.viewport().update()
+        self.updateGeometry()
+
+    # ==================== 富内容与尺寸 API ====================
+
+    def set_separator_visible(self, visible: bool) -> 'XListView':
+        """设置行间分隔线。"""
+        self._separator_visible = bool(visible)
+        self.viewport().update()
+        return self
+
+    def separator_visible(self) -> bool:
+        """获取行间分隔线状态。"""
+        return self._separator_visible
+
+    def set_row_height(self, height: int) -> 'XListView':
+        """设置所有行的固定行高。"""
+        self._row_heights = normalize_row_heights(height)
+        self._layout_changed()
+        return self
+
+    def set_row_heights(self, single: int = None, subtitle: int = None,
+                        description: int = None) -> 'XListView':
+        """按单行/双行/三行分别设置行高。"""
+        values = dict(self._row_heights)
+        for key, value in (
+            ("single", single), ("subtitle", subtitle), ("description", description)
+        ):
+            if value is not None:
+                values[key] = max(1, int(value))
+        self._row_heights = values
+        self._layout_changed()
+        return self
+
+    def row_height(self) -> int:
+        """获取单行默认行高。"""
+        return self._row_heights["single"]
+
+    def row_heights(self) -> dict:
+        """获取当前行高配置。"""
+        return dict(self._row_heights)
+
+    # ==================== 空状态 ====================
+
+    def _empty_icon_source(self):
+        icon = self._empty_icon_value
+        size = self._empty_icon_size
+        dpr = float(self.devicePixelRatioF() or 1.0)
+        if isinstance(icon, (QPixmap, QImage, bytes)) or icon is None:
+            return icon
+        if isinstance(icon, QIcon):
+            pix = icon.pixmap(int(size * dpr), int(size * dpr))
+            if not pix.isNull():
+                pix.setDevicePixelRatio(dpr)
+            return pix
+        if isinstance(icon, IconName):
+            return XIcon.get(name=icon, size=size, color=XColor.TERTIARY).pixmap(target=self)
+        if isinstance(icon, str):
+            if (icon.startswith(":") or icon.startswith("data:image/")
+                    or icon.endswith((".png", ".svg", ".jpg", ".jpeg", ".ico", ".bmp"))):
+                return icon
+            return XIcon.get(name=icon, size=size, color=XColor.TERTIARY).pixmap(target=self)
+        return None
+
+    def _init_empty_state(self):
+        self._empty_widget = QWidget(self.viewport())
+        self._empty_widget.setObjectName("XListViewEmpty")
+        self._empty_widget.setAttribute(Qt.WA_TransparentForMouseEvents, True)
+        self._empty_widget.setGeometry(self.viewport().rect())
+        self._empty_widget.setVisible(False)
+
+        layout = QVBoxLayout(self._empty_widget)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(12)
+        layout.setAlignment(Qt.AlignCenter)
+
+        self._empty_icon = XImage(
+            source=self._empty_icon_source(),
+            min_size=self._empty_icon_size,
+        )
+        self._empty_icon.setFixedSize(self._empty_icon_size, self._empty_icon_size)
+        self._empty_icon.setAttribute(Qt.WA_TransparentForMouseEvents, True)
+        if self._empty_icon_value is None:
+            self._empty_icon.hide()
+
+        self._empty_title_label = XLabel(
+            self._empty_text,
+            style=XLabel.Style.H4,
+            alignment=Qt.AlignCenter,
+        )
+        self._empty_title_label.setAttribute(Qt.WA_TransparentForMouseEvents, True)
+        self._empty_sub_label = XLabel(
+            self._empty_subtext,
+            style=XLabel.Style.CAPTION,
+            alignment=Qt.AlignCenter,
+        )
+        self._empty_sub_label.setAttribute(Qt.WA_TransparentForMouseEvents, True)
+        self._empty_sub_label.setVisible(bool(self._empty_subtext))
+
+        layout.addStretch()
+        layout.addWidget(self._empty_icon, 0, Qt.AlignCenter)
+        layout.addWidget(self._empty_title_label, 0, Qt.AlignCenter)
+        layout.addWidget(self._empty_sub_label, 0, Qt.AlignCenter)
+        layout.addStretch()
+
+    def _refresh_empty_icon(self, *args):
+        if not hasattr(self, "_empty_icon"):
+            return
+        if self._empty_icon_value is None:
+            self._empty_icon.hide()
+            return
+        source = self._empty_icon_source()
+        if source is not None:
+            self._empty_icon.set_source(source)
+            self._empty_icon.show()
+
+    def _connect_empty_screen(self):
+        handle = self.window().windowHandle() if self.window() is not None else None
+        if handle is None or handle is self._empty_screen_handle:
+            return
+        if self._empty_screen_handle is not None:
+            try:
+                self._empty_screen_handle.screenChanged.disconnect(self._on_empty_screen_changed)
+            except (RuntimeError, TypeError):
+                pass
+        handle.screenChanged.connect(self._on_empty_screen_changed)
+        self._empty_screen_handle = handle
+
+    def _on_empty_screen_changed(self, *args):
+        self._refresh_empty_icon()
+
+    def _update_empty_state(self, *args):
+        if not hasattr(self, "_empty_widget"):
+            return
+        model = self.model()
+        empty = model is None or model.rowCount() == 0
+        self._empty_widget.setGeometry(self.viewport().rect())
+        if empty:
+            self._empty_widget.raise_()
+        self._empty_widget.setVisible(empty)
+
+    def set_empty_text(self, text: str) -> 'XListView':
+        """设置空状态主文字。"""
+        self._empty_text = text
+        self._empty_title_label.setText(text)
+        self._empty_title_label.setVisible(bool(text))
+        return self
+
+    def set_empty_subtext(self, text: str) -> 'XListView':
+        """设置空状态副文字。"""
+        self._empty_subtext = text
+        self._empty_sub_label.setText(text)
+        self._empty_sub_label.setVisible(bool(text))
+        return self
+
+    def set_empty_texts(self, text: str, subtext: str = "") -> 'XListView':
+        """同时设置空状态两行文字。"""
+        self.set_empty_text(text)
+        self.set_empty_subtext(subtext)
+        return self
+
+    def empty_text(self) -> str:
+        return self._empty_text
+
+    def empty_subtext(self) -> str:
+        return self._empty_subtext
+
+    def set_empty_icon(self, icon, size: int = None) -> 'XListView':
+        """设置空状态图标；传 None 隐藏。"""
+        self._empty_icon_value = icon
+        if size is not None:
+            self._empty_icon_size = max(1, int(size))
+            self._empty_icon.setFixedSize(self._empty_icon_size, self._empty_icon_size)
+        if icon is None:
+            self._empty_icon.hide()
+            return self
+        self._empty_icon.show()
+        self._empty_icon.set_source(self._empty_icon_source())
+        return self
+
+    def empty_icon(self):
+        return self._empty_icon_value
+
+    def set_empty_icon_size(self, size: int) -> 'XListView':
+        """设置空状态图标尺寸。"""
+        self._empty_icon_size = max(1, int(size))
+        self._empty_icon.setFixedSize(self._empty_icon_size, self._empty_icon_size)
+        self._refresh_empty_icon()
+        return self
+
+    # ==================== 模型与布局 ====================
+
+    def setModel(self, model):
+        old_model = self.model()
+        if old_model is not None:
+            for signal, slot in (
+                (old_model.rowsInserted, self._update_empty_state),
+                (old_model.rowsRemoved, self._update_empty_state),
+                (old_model.modelReset, self._update_empty_state),
+                (old_model.modelReset, self._layout_changed),
+                (old_model.layoutChanged, self._layout_changed),
+                (old_model.dataChanged, self._on_data_changed),
+            ):
+                try:
+                    signal.disconnect(slot)
+                except (RuntimeError, TypeError):
+                    pass
+
+        super().setModel(model)
+        if model is not None:
+            model.rowsInserted.connect(self._update_empty_state)
+            model.rowsRemoved.connect(self._update_empty_state)
+            model.modelReset.connect(self._update_empty_state)
+            model.modelReset.connect(self._layout_changed)
+            model.layoutChanged.connect(self._layout_changed)
+            model.dataChanged.connect(self._on_data_changed)
+        self._update_empty_state()
+        self._layout_changed()
+
+    def _on_data_changed(self, top_left, bottom_right, roles=None):
+        if roles is None or not roles or Qt.SizeHintRole in roles:
+            self._layout_changed()
+        else:
+            self.viewport().update()
+
+    # ==================== 现有 API ====================
 
     def set_show_border(self, show: bool) -> 'XListView':
-        """动态设置是否显示边框
-
-        Args:
-            show: 是否显示边框
-
-        Returns:
-            self，支持链式调用
-        """
         self._show_border = show
         self.setProperty("hasBorder", str(show).lower())
         self._update_style()
         return self
 
     def show_border(self) -> bool:
-        """获取当前边框显示状态
-
-        Returns:
-            True 表示显示边框，False 表示隐藏
-        """
         return self._show_border
 
     def set_selection_mode(self, mode: QAbstractItemView.SelectionMode) -> 'XListView':
-        """设置选择模式
-
-        Args:
-            mode: 选择模式，可选值：
-                - QAbstractItemView.SingleSelection（单选）
-                - QAbstractItemView.MultiSelection（多选）
-                - QAbstractItemView.ExtendedSelection（扩展多选）
-                - QAbstractItemView.ContiguousSelection（连续多选）
-                - QAbstractItemView.NoSelection（禁止选择）
-
-        Returns:
-            self，支持链式调用
-        """
         self._selection_mode = mode
         self.setSelectionMode(mode)
         return self
 
     def selection_mode(self) -> QAbstractItemView.SelectionMode:
-        """获取当前选择模式
-
-        Returns:
-            当前的选择模式
-        """
         return self._selection_mode
 
     def set_drag_enabled(self, enabled: bool) -> 'XListView':
-        """设置是否启用拖拽
-
-        Args:
-            enabled: True 启用拖拽，False 禁用
-
-        Returns:
-            self，支持链式调用
-        """
         self._drag_enabled = enabled
         self.setDragEnabled(enabled)
-
-        # 根据拖拽启用状态自动调整拖放模式
-        if enabled:
-            self.setDragDropMode(QAbstractItemView.DragOnly)
-        else:
-            self.setDragDropMode(QAbstractItemView.NoDragDrop)
+        self.setAcceptDrops(enabled)
+        self.setDropIndicatorShown(enabled)
+        self.setDragDropMode(
+            QAbstractItemView.DragOnly if enabled else QAbstractItemView.NoDragDrop
+        )
         return self
 
     def is_drag_enabled(self) -> bool:
-        """获取当前拖拽启用状态
-
-        Returns:
-            True 表示启用拖拽
-        """
         return self._drag_enabled
 
     def set_alternating_row_colors(self, enabled: bool) -> 'XListView':
-        """设置是否显示交替行颜色
-
-        Args:
-            enabled: True 显示交替颜色，False 不显示
-
-        Returns:
-            self，支持链式调用
-        """
         self._show_alternating_colors = enabled
         self.setAlternatingRowColors(enabled)
         self.setProperty("alternatingColors", str(enabled).lower())
@@ -237,66 +405,25 @@ class XListView(QListView):
         return self
 
     def is_alternating_row_colors(self) -> bool:
-        """获取交替行颜色状态
-
-        Returns:
-            True 表示启用了交替行颜色
-        """
         return self._show_alternating_colors
 
     def set_grid_size(self, width: int, height: Optional[int] = None) -> 'XListView':
-        """设置网格尺寸（每个项的大小）
-
-        Args:
-            width: 网格宽度
-            height: 网格高度，如果为 None，则使用与 width 相同的值
-
-        Returns:
-            self，支持链式调用
-        """
         if height is None:
             height = width
-        from ..utils.qt_compat import QSize
         self.setGridSize(QSize(width, height))
         return self
 
     def set_icon_size(self, width: int, height: Optional[int] = None) -> 'XListView':
-        """设置图标大小
-
-        Args:
-            width: 图标宽度
-            height: 图标高度，如果为 None，则使用与 width 相同的值
-
-        Returns:
-            self，支持链式调用
-        """
         if height is None:
             height = width
-        from ..utils.qt_compat import QSize
         self.setIconSize(QSize(width, height))
         return self
 
     def set_item_spacing(self, spacing: int) -> 'XListView':
-        """设置项之间的间距
-
-        Args:
-            spacing: 间距值（像素）
-
-        Returns:
-            self，支持链式调用
-        """
         self.setSpacing(spacing)
         return self
 
     def set_view_mode(self, mode: str) -> 'XListView':
-        """设置视图模式
-
-        Args:
-            mode: 'list' 列表模式 或 'icon' 图标模式
-
-        Returns:
-            self，支持链式调用
-        """
         if mode.lower() == "icon":
             self.setViewMode(QListView.IconMode)
         else:
@@ -304,14 +431,6 @@ class XListView(QListView):
         return self
 
     def set_resize_mode(self, mode: str) -> 'XListView':
-        """设置调整大小模式
-
-        Args:
-            mode: 'fixed' 固定 或 'adjust' 可调整
-
-        Returns:
-            self，支持链式调用
-        """
         if mode.lower() == "fixed":
             self.setResizeMode(QListView.Fixed)
         else:
@@ -319,31 +438,24 @@ class XListView(QListView):
         return self
 
     def set_word_wrap(self, wrap: bool) -> 'XListView':
-        """设置是否自动换行
-
-        Args:
-            wrap: True 启用自动换行，False 禁用
-
-        Returns:
-            self，支持链式调用
-        """
         self.setWordWrap(wrap)
         return self
 
     def clear_selection(self) -> 'XListView':
-        """清空所有选择
-
-        Returns:
-            self，支持链式调用
-        """
         self.clearSelection()
         return self
 
     def select_all(self) -> 'XListView':
-        """选择所有项
-
-        Returns:
-            self，支持链式调用
-        """
         self.selectAll()
         return self
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        if hasattr(self, "_empty_widget"):
+            self._empty_widget.setGeometry(self.viewport().rect())
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        self._connect_empty_screen()
+        self._refresh_empty_icon()
+        self._update_empty_state()

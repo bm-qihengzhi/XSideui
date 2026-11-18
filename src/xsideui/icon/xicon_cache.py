@@ -105,7 +105,8 @@ class XIconCache:
         dpr: float = 1.0
     ) -> str:
         """生成缓存键"""
-        return f"{name}|{size}|{color}|{rotation}|{flip_h}|{flip_v}|{dpr}"
+        dpr_key = round(float(dpr), 4)
+        return f"{name}|{size}|{color}|{rotation}|{flip_h}|{flip_v}|{dpr_key}"
 
     def get_theme_key(
         self,
@@ -172,11 +173,11 @@ class XIconCache:
         name: str,
         size: int = 24,
         color: str = None,
-        theme_aware: bool = True
+        theme_aware: bool = True,
+        dpr_signature=None
     ) -> Optional[QIcon]:
         """获取QIcon缓存"""
-        key = (name, size, color or "", theme_aware)
-        # key = (name, size, color or "", theme_aware, rotation, flip_h, flip_v)
+        key = (name, size, color or "", theme_aware, dpr_signature)
 
         if key in self._l3_cache:
             self._stats["hits"] += 1
@@ -191,10 +192,11 @@ class XIconCache:
         name: str,
         size: int = 24,
         color: str = None,
-        theme_aware: bool = True
+        theme_aware: bool = True,
+        dpr_signature=None
     ):
         """存入QIcon缓存"""
-        key = (name, size, color or "", theme_aware)
+        key = (name, size, color or "", theme_aware, dpr_signature)
         self._l3_cache.set(key, icon)
 
     def set_theme(self, theme: str):

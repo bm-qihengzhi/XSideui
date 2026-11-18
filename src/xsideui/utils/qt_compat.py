@@ -6,30 +6,34 @@
 import sys
 import importlib
 
-# 尝试导入 PySide6，如果失败则导入 PySide2
+# PySide6 6.8 在连续星号导入 QtCore / QtGui / QtWidgets 时会崩溃（access violation），
+# 这里改为逐模块复制公开名字，对外行为与星号导入一致。
 try:
-    from PySide6.QtCore import *
-    from PySide6.QtGui import *
-    from PySide6.QtWidgets import *
-    from PySide6.QtSvg import *
+    import PySide6.QtCore as _QtCore
+    import PySide6.QtGui as _QtGui
+    import PySide6.QtWidgets as _QtWidgets
+    import PySide6.QtSvg as _QtSvg
     QT_VERSION = 6
     QT_MODULE = "PySide6"
 except ImportError:
     try:
-        from PySide2.QtCore import *
-        from PySide2.QtGui import *
-        from PySide2.QtWidgets import *
-        from PySide2.QtSvg import *
+        import PySide2.QtCore as _QtCore
+        import PySide2.QtGui as _QtGui
+        import PySide2.QtWidgets as _QtWidgets
+        import PySide2.QtSvg as _QtSvg
         QT_VERSION = 2
         QT_MODULE = "PySide2"
     except ImportError:
         raise ImportError("Neither PySide6 nor PySide2 is installed")
 
+_QT_MODULES = (_QtCore, _QtGui, _QtWidgets, _QtSvg)
+for _module in _QT_MODULES:
+    for _name in dir(_module):
+        if not _name.startswith("_"):
+            globals()[_name] = getattr(_module, _name)
+
 # 导入 QEvent 用于事件类型判断
-if QT_VERSION == 6:
-    from PySide6.QtCore import QEvent
-else:
-    from PySide2.QtCore import QEvent
+QEvent = _QtCore.QEvent
 
 # Qt6 将 Qt.ImMicroFocus 重命名为 Qt.ImCursorRectangle
 IM_CURSOR_RECTANGLE = getattr(Qt, "ImCursorRectangle", getattr(Qt, "ImMicroFocus", None))
@@ -75,6 +79,38 @@ def get_text_width(font_metrics, text: str) -> int:
     if hasattr(font_metrics, 'horizontalAdvance'):
         return font_metrics.horizontalAdvance(text)
     return font_metrics.width(text)
+
+
+def mouse_pos(event):
+    """鼠标事件本地坐标（Qt6 用 position()，Qt5 用 pos()）"""
+    position = getattr(event, "position", None)
+    if position is not None:
+        point = position()
+        return point.toPoint() if hasattr(point, "toPoint") else point
+    return event.pos()
+
+
+def mouse_global_pos(event):
+    """鼠标事件全局坐标（Qt6 用 globalPosition()，Qt5 用 globalPos()）"""
+    global_position = getattr(event, "globalPosition", None)
+    if global_position is not None:
+        point = global_position()
+        return point.toPoint() if hasattr(point, "toPoint") else point
+    return event.globalPos()
+
+
+def exec_dialog(dialog):
+    """执行对话框（Qt6 用 exec()，Qt5 回退 exec_()）"""
+    if hasattr(dialog, "exec"):
+        return dialog.exec()
+    return dialog.exec_()
+
+
+def exec_menu(menu, *args):
+    """执行菜单（Qt6 用 exec()，Qt5 回退 exec_()）"""
+    if hasattr(menu, "exec"):
+        return menu.exec(*args)
+    return menu.exec_(*args)
 
 
 

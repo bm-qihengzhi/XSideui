@@ -28,7 +28,8 @@ XScrollArea 是一个滚动区域组件，继承自 `QScrollArea`，提供了支
 
 ```python
 from PySide2.QtWidgets import QApplication
-from src.xsideui.widgets import XScrollArea, XWidget
+from xsideui import XScrollArea
+from PySide2.QtWidgets import QWidget
 
 app = QApplication(sys.argv)
 
@@ -36,7 +37,7 @@ app = QApplication(sys.argv)
 scroll_area = XScrollArea()
 
 # 设置内容组件
-content_widget = XWidget()
+content_widget = QWidget()
 scroll_area.setWidget(content_widget)
 ```
 
@@ -47,7 +48,7 @@ scroll_area.setWidget(content_widget)
 ### 1. 导入组件
 
 ```python
-from src.xsideui.widgets import XScrollArea
+from xsideui import XScrollArea
 ```
 
 ### 2. 创建滚动区域
@@ -60,10 +61,10 @@ scroll_area = XScrollArea()
 ### 3. 设置内容组件
 
 ```python
-from src.xsideui.widgets import XWidget
+from PySide2.QtWidgets import QWidget
 
 # 创建内容组件
-content_widget = XWidget()
+content_widget = QWidget()
 scroll_area.setWidget(content_widget)
 ```
 
@@ -152,14 +153,15 @@ scroll_area.set_scrollbar_visible(vertical=True, horizontal=True)
 ### 示例 1：创建简单滚动区域
 
 ```python
-from src.xsideui.widgets import XScrollArea, XWidget, XLabel
+from xsideui import XScrollArea, XLabel
+from PySide2.QtWidgets import QVBoxLayout, QWidget
 
 # 创建滚动区域
 scroll_area = XScrollArea()
 
 # 创建内容组件
-content_widget = XWidget()
-content_layout = content_widget.layout()
+content_widget = QWidget()
+content_layout = QVBoxLayout(content_widget)
 
 # 添加多个标签
 for i in range(20):
@@ -172,15 +174,16 @@ scroll_area.setWidget(content_widget)
 ### 示例 2：只显示垂直滚动条
 
 ```python
-from src.xsideui.widgets import XScrollArea, XWidget, XLabel
+from xsideui import XScrollArea, XLabel
+from PySide2.QtWidgets import QVBoxLayout, QWidget
 
 # 创建滚动区域
 scroll_area = XScrollArea()
 scroll_area.set_scrollbar_visible(vertical=True, horizontal=False)
 
-# 创建内容组件
-content_widget = XWidget()
-content_layout = content_widget.layout()
+# 创建内容容器
+content_widget = QWidget()
+content_layout = QVBoxLayout(content_widget)
 
 # 添加内容
 for i in range(10):
@@ -192,16 +195,16 @@ scroll_area.setWidget(content_widget)
 ### 示例 3：只显示水平滚动条
 
 ```python
-from src.xsideui.widgets import XScrollArea, XWidget, XLabel
-from PySide2.QtWidgets import QHBoxLayout
+from xsideui import XScrollArea, XLabel
+from PySide2.QtWidgets import QHBoxLayout, QWidget
 
 # 创建滚动区域
 scroll_area = XScrollArea()
 scroll_area.set_scrollbar_visible(vertical=False, horizontal=True)
 
-# 创建内容组件
-content_widget = XWidget()
-content_layout = QHBoxLayout()
+# 创建内容容器
+content_widget = QWidget()
+content_layout = QHBoxLayout(content_widget)
 
 # 添加多个水平排列的标签
 for i in range(10):
@@ -215,8 +218,8 @@ scroll_area.setWidget(content_widget)
 ```python
 import sys
 from PySide2.QtWidgets import QApplication, QWidget, QVBoxLayout
-from src.xsideui.widgets import XScrollArea, XWidget, XLabel, XDivider
-from src.xsideui.theme import theme_manager
+from xsideui import XScrollArea, XLabel, XDivider
+from xsideui import theme_manager
 
 app = QApplication(sys.argv)
 
@@ -239,8 +242,8 @@ scroll_area = XScrollArea()
 scroll_area.set_scrollbar_visible(vertical=True, horizontal=True)
 
 # 创建内容组件
-content_widget = XWidget()
-content_layout = content_widget.layout()
+content_widget = QWidget()
+content_layout = QVBoxLayout(content_widget)
 
 # 添加多个内容项
 for i in range(30):
@@ -258,13 +261,14 @@ sys.exit(app.exec_())
 ### 示例 5：主题切换
 
 ```python
-from src.xsideui.widgets import XScrollArea, XWidget, XLabel
-from src.xsideui.theme import theme_manager
+from xsideui import XScrollArea, XLabel
+from PySide2.QtWidgets import QVBoxLayout, QWidget
+from xsideui import theme_manager
 
 # 创建滚动区域
 scroll_area = XScrollArea()
-content_widget = XWidget()
-content_layout = content_widget.layout()
+content_widget = QWidget()
+content_layout = QVBoxLayout(content_widget)
 
 for i in range(20):
     content_layout.addWidget(XLabel(f"内容项 {i + 1}"))
@@ -317,13 +321,13 @@ scroll_area.setWidgetResizable(False)  # 内容大小固定
 
 ```python
 # ✅ 推荐 - 设置最小尺寸
-content_widget = XWidget()
+content_widget = QWidget()
 content_widget.setMinimumSize(200, 200)
 scroll_area.setWidget(content_widget)
 
 # ✅ 推荐 - 使用布局自动计算尺寸
-content_widget = XWidget()
-content_layout = content_widget.layout()
+content_widget = QWidget()
+content_layout = QVBoxLayout(content_widget)
 # 添加内容后，布局会自动计算尺寸
 ```
 
@@ -334,16 +338,18 @@ content_layout = content_widget.layout()
 ```python
 # ✅ 推荐 - 简单结构
 scroll_area = XScrollArea()
-content_widget = XWidget()
+content_widget = QWidget()
 scroll_area.setWidget(content_widget)
 
 # ❌ 不推荐 - 过度嵌套
 scroll_area = XScrollArea()
-wrapper1 = XWidget()
-wrapper2 = XWidget()
-content_widget = XWidget()
-wrapper1.layout().addWidget(wrapper2)
-wrapper2.layout().addWidget(content_widget)
+wrapper1 = QWidget()
+wrapper2 = QWidget()
+content_widget = QWidget()
+wrapper1_layout = QVBoxLayout(wrapper1)
+wrapper2_layout = QVBoxLayout(wrapper2)
+wrapper1_layout.addWidget(wrapper2)
+wrapper2_layout.addWidget(content_widget)
 scroll_area.setWidget(wrapper1)
 ```
 
@@ -387,7 +393,7 @@ QScrollArea#xscrollarea QScrollBar:horizontal {
 ```css
 /* 在 scrollarea.qss 中修改 */
 QScrollArea#xscrollarea QScrollBar::handle:vertical {
-    background-color: {fill_alpha_4};  /* 使用主题变量 */
+    background-color: {scrollbar_thumb};  /* 使用主题变量 */
 }
 
 /* 或使用自定义颜色 */
@@ -414,7 +420,7 @@ scroll_area = XScrollArea()
 ```css
 /* 在 scrollarea.qss 中修改 */
 QScrollArea#xscrollarea > QWidget > QWidget {
-    background-color: {bg_1};  /* 使用主题变量 */
+    background-color: {bg_surface};  /* 使用主题语义变量 */
 }
 ```
 
@@ -502,7 +508,7 @@ scroll_area.horizontalScrollBar().valueChanged.connect(
 **A:** 支持所有已注册的主题。
 
 ```python
-from src.xsideui.theme import theme_manager
+from xsideui import theme_manager
 
 # 切换到 light 主题
 theme_manager.set_theme("light")
@@ -519,9 +525,7 @@ theme_manager.set_theme("dark")
 
 查看完整示例代码，请运行：
 
-```bash
-python example/example_scrollarea.py
-```
+仓库当前没有独立的 XScrollArea 示例文件；可结合 `example/design_system_preview.py` 和本文代码块使用。
 
 该示例展示了 XScrollArea 的功能，包括：
 

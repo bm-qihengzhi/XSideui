@@ -1,10 +1,10 @@
 QLineEdit#xlineedit {
-    background-color: {bg_2};
+    background-color: {bg_surface};
     border: 1px solid transparent;
-    border-radius: {radius_m};
-    color: {text_1};
+    border-radius: {input_radius};
+    color: {text_primary};
     font-family: {font_family};
-    selection-background-color: {primary_alpha_3};
+    selection-background-color: {primary_2};
 }
 
 
@@ -17,10 +17,10 @@ QLineEdit#xlineedit[input-size="large"] {
 }
 
 QLineEdit#xlineedit[input-size="default"] {
-    padding: 0px {spacing_s};
+    padding: 0px {input_padding_x};
     font-size: {font_size_m};
-    border-radius: {radius_m};
-    min-height:{height_default}
+    border-radius: {input_radius};
+    min-height: {input_height};
 }
 
 
@@ -47,14 +47,14 @@ QLineEdit#xlineedit:focus {
 }
 
 QLineEdit#xlineedit:disabled {
-    background-color: {bg_2};
+    background-color: {bg_canvas};
     color: {text_disabled};
     border-color: transparent;
 }
 
 QLineEdit#xlineedit[readOnly="true"] {
-    background-color: {bg_2};
-    color: {text_3};
+    background-color: {bg_surface};
+    color: {text_tertiary};
     border-color: transparent;
 }
 
@@ -94,11 +94,17 @@ QLineEdit#xlineedit QToolButton {
 }
 
 QLineEdit#xlineedit QToolButton:hover {
-    background: {text_1_alpha_1};
+    background: {fill_hover};
     border-radius: {radius_s};
 }
 
 QLineEdit#xlineedit QToolButton:pressed {
-    background: {text_1_alpha_2};
+    background: {fill_pressed};
 }
 
+
+
+/* Per-widget background overrides */
+QLineEdit#xlineedit[bgMode="surface"] { background-color: {bg_surface}; }
+QLineEdit#xlineedit[bgMode="canvas"] { background-color: {bg_canvas}; }
+QLineEdit#xlineedit[bgMode="transparent"] { background-color: transparent; }

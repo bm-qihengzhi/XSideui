@@ -9,7 +9,7 @@
 ## 快速开始
 
 ```python
-from src.xsideui.widgets import XLabel
+from xsideui import XLabel
 
 # 使用预设样式
 label = XLabel("标题", style=XLabel.Style.H1)
@@ -27,12 +27,12 @@ label = XLabel("Text").set_color("#FF0000").set_font_size(18).set_underline(True
 |------|------|------|---------|
 | H1 | 20px | 700 | 页面主标题 |
 | H2 | 18px | 600 | 区块标题 |
-| H3 | 16px | 600 | 子标题 |
-| H4 | 14px | 600 | 强调正文 |
+| H3 | 16px | 500 | 子标题 |
+| H4 | 14px | 400 | 强调正文 |
 | BODY | 14px | 400 | 常规正文（默认） |
 | CAPTION | 12px | 400 | 说明文字 |
-| SECONDARY | 10px | 300 | 次要文字 |
-| DISABLED | 10px | 300 | 禁用状态 |
+| SECONDARY | 10px | 400 | 次要文字 |
+| DISABLED | 10px | 400 | 禁用状态 |
 
 ## 构造函数
 
@@ -43,14 +43,14 @@ XLabel(
     color: Union[XColor, str] = None,
     size: int = None,
     weight: int = None,
-    letter_spacing: float = 0.3,
+    letter_spacing: float = 0.0,
     underline: bool = False,
     strike_out: bool = False,
     elide_mode: bool = False,
     alignment: Qt.Alignment = Qt.AlignLeft | Qt.AlignVCenter,
     selectable: bool = True,
     word_wrap: bool = False,
-    theme: Theme = None,
+    theme=None,
     parent: QWidget = None
 )
 ```
@@ -62,7 +62,7 @@ XLabel(
 - `color`: 自定义颜色，支持 XColor 枚举或十六进制字符串（如 "#FF0000"）
 - `size`: 自定义字号（像素）
 - `weight`: 自定义字重（100-900）
-- `letter_spacing`: 字间距（像素，默认 0.3）
+- `letter_spacing`: 字间距（像素，默认 0；建议使用整数像素）
 - `underline`: 是否添加下划线
 - `strike_out`: 是否添加删除线
 - `elide_mode`: 是否启用文本省略模式
@@ -118,7 +118,7 @@ label.set_weight(700)
 设置字间距。
 
 ```python
-label.set_letter_spacing(0.5)
+label.set_letter_spacing(1)
 ```
 
 #### `set_underline(enable)`
@@ -199,11 +199,12 @@ label.set_link("https://github.com")
 
 设置主题（支持依赖注入）。
 
-```python
-from src.xsideui.theme import Theme
+通常不需要手动设置，`XLabel` 默认使用全局 `theme_manager`：
 
-custom_theme = Theme()
-label.set_theme(custom_theme)
+```python
+from xsideui import theme_manager
+
+label.set_theme(theme_manager)
 ```
 
 ## 使用示例
@@ -221,7 +222,7 @@ label3.set_color("#FF0000")
 
 # 链式调用
 label4 = XLabel("自定义样式")
-label4.set_color("#165DFF").set_font_size(18).set_weight(600).set_underline(True)
+label4.set_color(XColor.PRIMARY).set_font_size(18).set_weight(600).set_underline(True)
 ```
 
 ### 文本省略
@@ -251,7 +252,7 @@ link_label.set_link("https://example.com")
 ```python
 import sys
 from PySide2.QtWidgets import QApplication, QWidget, QVBoxLayout
-from src.xsideui.widgets import XLabel
+from xsideui import XLabel
 
 app = QApplication(sys.argv)
 
@@ -350,5 +351,5 @@ python example/xlabel_example.py
 高分辨率屏幕支持示例：
 
 ```bash
-python example/example_xlabel_highdpi.py
+python example/xlabel_example.py
 ```

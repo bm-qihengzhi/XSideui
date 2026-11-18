@@ -1,13 +1,13 @@
 /* 下拉框组件 */
 QComboBox#xcombobox {
-    background-color: {bg_2};
+    background-color: {bg_surface};
     border: 1px solid transparent;
-    border-radius: {radius_m};
-    color: {text_1};
+    border-radius: {combobox_radius};
+    color: {text_primary};
     font-family: {font_family};
     font-size: {font_size_m};
-    padding: {spacing_s} {spacing_m};
-    padding-right: 32px;
+    padding: {spacing_s} {input_padding_x};
+    padding-right: {combobox_padding_right};
 }
 
 QComboBox#xcombobox[borderVisible="none"] {
@@ -22,10 +22,10 @@ QComboBox#xcombobox[componentSize="large"] {
 }
 
 QComboBox#xcombobox[componentSize="default"] {
-    padding: 0px {spacing_s};
+    padding: 0px {input_padding_x};
     font-size: {font_size_m};
-    border-radius: {radius_m};
-    min-height:{height_default}
+    border-radius: {combobox_radius};
+    min-height: {combobox_height};
 }
 
 QComboBox#xcombobox[componentSize="small"] {
@@ -53,7 +53,7 @@ QComboBox#xcombobox:focus {
 
 
 QComboBox#xcombobox:disabled {
-    background-color: {bg_2};
+    background-color: {bg_canvas};
     border-color: transparent;
     color: {text_disabled};
 }
@@ -72,8 +72,8 @@ QComboBox#xcombobox QLineEdit {
 
 /* 搜索补全弹层 */
 QListView#xcombobox-search-popup {
-    background-color: {bg_2};
-    border: 1px solid {border};
+    background-color: {bg_surface};
+    border: 1px solid {border_default};
     border-radius: {radius_m};
     outline: none;
     padding: 2px 0;
@@ -81,16 +81,16 @@ QListView#xcombobox-search-popup {
 
 QListView#xcombobox-search-popup::item {
     padding: {spacing_s} {spacing_m};
-    color: {text_1};
+    color: {text_primary};
     background-color: transparent;
 }
 
 QListView#xcombobox-search-popup::item:hover {
-    background-color: {fill_alpha_3};
+    background-color: {fill_hover};
 }
 
 QListView#xcombobox-search-popup::item:selected {
-    background-color: {primary_alpha_1};
+    background-color: {fill_selected};
     color: {primary};
 }
 
@@ -101,16 +101,12 @@ QPushButton#xcombobox-arrow {
     padding: 2px;
 }
 
-QPushButton#xcombobox-arrow:hover {
-    background-color: {fill_alpha_2};
-    border-radius: {radius_s};
-}
 
 /* 下拉列表 */
 QComboBox#xcombobox QAbstractItemView {
-    border: 1px solid {border};
+    border: 1px solid {border_default};
     border-radius: {radius_m};
-    background-color: {bg_2};
+    background-color: {bg_surface};
     outline: none;
     padding: 2px 0;
 }
@@ -118,19 +114,25 @@ QComboBox#xcombobox QAbstractItemView {
 /* 下拉列表项 */
 QComboBox#xcombobox QAbstractItemView::item {
     padding: {spacing_s} {spacing_m};
-    color: {text_1};
+    color: {text_primary};
     background-color: transparent;
 }
 
 /* 下拉列表项悬停 */
 QComboBox#xcombobox QAbstractItemView::item:hover {
-    background-color: {fill_alpha_3};
+    background-color: {fill_hover};
 }
 
 /* 下拉列表项选中 */
 QComboBox#xcombobox QAbstractItemView::item:selected {
-    background-color: {primary_alpha_1};
+    background-color: {fill_selected};
     color: {primary};
 }
 
 
+
+
+/* Per-widget background overrides */
+QComboBox#xcombobox[bgMode="surface"] { background-color: {bg_surface}; }
+QComboBox#xcombobox[bgMode="canvas"] { background-color: {bg_canvas}; }
+QComboBox#xcombobox[bgMode="transparent"] { background-color: transparent; }

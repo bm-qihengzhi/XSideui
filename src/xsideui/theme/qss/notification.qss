@@ -3,7 +3,7 @@ QWidget#xnotification {
 }
 
 QWidget#notification-container {
-    background: {bg_2};
+    background: {bg_surface};
     border: 1px solid transparent;
     border-radius: {radius_m};
 }
@@ -23,13 +23,19 @@ QPushButton#notification-close {
 }
 
 QPushButton#notification-close:hover {
-    background: {bg_2};
+    background: {fill_hover};
     border-radius: {radius_s};
 }
 
 QPushButton#notification-close:pressed {
-    background: {bg_3};
+    background: {fill_pressed};
     border-radius: {radius_s};
 }
 
 
+
+
+/* Per-widget background overrides */
+QWidget#notification-container[bgMode="surface"] { background-color: {bg_surface}; }
+QWidget#notification-container[bgMode="canvas"] { background-color: {bg_canvas}; }
+QWidget#notification-container[bgMode="transparent"] { background-color: transparent; }

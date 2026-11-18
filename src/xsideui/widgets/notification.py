@@ -9,12 +9,13 @@ from ..utils.qt_compat import (QWidget, QPushButton, QHBoxLayout, QVBoxLayout, Q
 from ..icon import IconName, XIcon
 from ..theme import theme_manager
 from ..utils.border import XBorderOverlay, theme_radius
+from ..utils.background import BackgroundMixin
 from ..xenum import XColor, XButtonVariant, XSize
 from .pushbutton import XPushButton
 from .label import XLabel
 
 
-class XNotif(QWidget):
+class XNotif(QWidget, BackgroundMixin):
     """通知提示组件
     
     一个轻量级的通知提示组件，支持多种类型、位置和自动消失控制。
@@ -62,7 +63,8 @@ class XNotif(QWidget):
             duration: int = DURATION,
             show_close: bool = True,
             in_window: bool = True,
-            animated: bool = None
+            animated: bool = None,
+            background=None,
     ):
         """初始化通知组件
         
@@ -108,6 +110,7 @@ class XNotif(QWidget):
 
         # 初始化界面
         self._setup_ui(text)
+        self._init_background(background, self.container, "QWidget#notification-container")
 
     def _setup_ui(self, text: str):
         """初始化界面
@@ -126,7 +129,7 @@ class XNotif(QWidget):
         self._border_overlay = XBorderOverlay(
             self.container,
             radius=theme_radius("m"),
-            color=lambda: theme_manager.colors.border,
+            color=lambda: theme_manager.color("border.default"),
         )
         main_layout.addWidget(self.container)
 
@@ -143,6 +146,9 @@ class XNotif(QWidget):
 
         self.icon_button.setObjectName("notification-icon")
         layout.addWidget(self.icon_button, 0, Qt.AlignVCenter)
+        self._icon_name = None
+        self._icon_color = None
+        theme_manager.theme_changed.connect(self._refresh_icon)
 
         # 文本标签
         self.text_label = XLabel(self._truncate_text(text))
@@ -173,14 +179,23 @@ class XNotif(QWidget):
             return text
         return text[:self.MAX_TEXT_LENGTH - 3] + "..."
 
-    def _set_icon(self, icon_name: IconName, color: str):
+    def _set_icon(self, icon_name: IconName, color: Union[XColor, str]):
         """设置通知图标
         
         Args:
             icon_name: 图标名称
-            color: 图标颜色
+            color: 图标颜色或语义 token
         """
-        self.icon_button.setIcon(XIcon.get(name=icon_name, size=18, color=color).icon())
+        self._icon_name = icon_name
+        self._icon_color = color
+        self._refresh_icon()
+
+    def _refresh_icon(self, *args):
+        if self._icon_name is None:
+            return
+        self.icon_button.setIcon(
+            XIcon.get(name=self._icon_name, size=18, color=self._icon_color).icon()
+        )
         self.icon_button.setIconSize(QSize(18, 18))
 
     def _fade_in(self):
@@ -459,7 +474,7 @@ class XNotif(QWidget):
         Returns:
             XNotif: 创建的通知实例
         """
-        return cls._create_notification(text, IconName.CHECK_CIRCLE, theme_manager.colors.success, parent, position,
+        return cls._create_notification(text, IconName.CHECK_CIRCLE, XColor.SUCCESS, parent, position,
                                         duration, show_close, in_window, animated)
 
     @classmethod
@@ -479,7 +494,7 @@ class XNotif(QWidget):
         Returns:
             XNotif: 创建的通知实例
         """
-        return cls._create_notification(text, IconName.WARNING, theme_manager.colors.warning, parent, position,
+        return cls._create_notification(text, IconName.WARNING, XColor.WARNING, parent, position,
                                         duration, show_close, in_window, animated)
 
     @classmethod
@@ -499,5 +514,5 @@ class XNotif(QWidget):
         Returns:
             XNotif: 创建的通知实例
         """
-        return cls._create_notification(text, IconName.CLOSE_CIRCLE, theme_manager.colors.danger, parent, position,
+        return cls._create_notification(text, IconName.CLOSE_CIRCLE, XColor.DANGER, parent, position,
                                         duration, show_close, in_window, animated)

@@ -1,7 +1,7 @@
 /* 基础样式 */
 QFrame#XDivider {
     border: none;
-    background-color: {border}; /* 默认使用边框色 */
+    background-color: {border_default}; /* 默认使用边框色 */
 }
 
 /* 扩展样式：通过 color 属性切换 */
@@ -21,10 +21,10 @@ QFrame#XDivider[color="warning"] {
     background-color: {warning};
 }
 QFrame#XDivider[color="secondary"] {
-    background-color: {secondary};
+    background-color: {text_secondary};
 }
 QFrame#XDivider[color="tertiary"] {
-    background-color: {tertiary};
+    background-color: {text_tertiary};
 }
 
 

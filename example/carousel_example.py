@@ -49,16 +49,7 @@ class XCarouselDemo(XWidget):
 
 
         layout.addWidget(self.carousel)
-        input = XLineEdit()
-        # input.focusInEvent = lambda e: (
-        #     self.carousel.timer.stop(),
-        #     type(input).focusInEvent(input, e)
-        # )
-        # input.focusOutEvent = lambda e: (
-        #     self.carousel.timer.start(self.carousel.interval) if self.carousel.auto_play else None,
-        #     type(input).focusOutEvent(input, e)
-        # )
-        layout.addWidget(input)
+
 
 
     def on_image_clicked(self, index):

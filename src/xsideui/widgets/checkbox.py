@@ -13,7 +13,6 @@ from ..xenum import XColor, XSize
 from ..i18n import XI18N
 
 # 常量
-CHECK_COLOR = "#f5f5f5"
 UPDATE_INTERVAL = 16  # ~60fps
 
 
@@ -25,19 +24,18 @@ def _parse_enum_value(value, enum_class):
 def _parse_color(color):
     """解析颜色"""
     if not color:
-        return theme_manager.colors.primary
+        return theme_manager.color("primary")
 
     if isinstance(color, XColor):
         color = color.value
 
-    colors = theme_manager.colors
     color_map = {
-        'primary': colors.primary,
-        'secondary': colors.secondary,
-        'tertiary': colors.tertiary,
-        'success': colors.success,
-        'warning': colors.warning,
-        'danger': colors.danger,
+        'primary': theme_manager.color("primary"),
+        'secondary': theme_manager.semantic_qcolor("text.secondary"),
+        'tertiary': theme_manager.semantic_qcolor("text.tertiary"),
+        'success': theme_manager.color("success"),
+        'warning': theme_manager.color("warning"),
+        'danger': theme_manager.color("danger"),
     }
 
     return color_map.get(color.lower(), color)
@@ -169,14 +167,13 @@ class XCheckBox(QCheckBox):
         - 悬停：颜色变亮 10%
         - 选中：使用主题色
         """
-        colors = theme_manager.colors
 
         if not self.isEnabled():
             return {
-                'text': colors.text_disabled,
-                'border': colors.text_disabled,
-                'bg': colors.text_disabled if self.isChecked() else colors.bg_2,
-                'check': CHECK_COLOR if self.isChecked() else None
+                'text': theme_manager.semantic_qcolor("text.disabled"),
+                'border': theme_manager.semantic_qcolor("text.disabled"),
+                'bg': theme_manager.semantic_color('bg.canvas', theme_manager.color("bg.canvas")),
+                'check': theme_manager.color("text.inverse") if self.isChecked() else None
             }
 
         base_color = QColor(self._color)
@@ -189,16 +186,16 @@ class XCheckBox(QCheckBox):
 
         if self.isChecked():
             return {
-                'text': colors.text_1,
+                'text': theme_manager.semantic_qcolor("text.primary"),
                 'border': display_color,
                 'bg': display_color,
-                'check': CHECK_COLOR
+                'check': theme_manager.color("text.inverse")
             }
 
         return {
-            'text': display_color if self._is_hover else colors.text_1,
-            'border': display_color if self._is_hover else colors.text_1,
-            'bg': colors.bg_1,
+            'text': display_color if self._is_hover else theme_manager.semantic_qcolor("text.primary"),
+            'border': theme_manager.semantic_qcolor("text.primary"),
+            'bg': theme_manager.color("bg.surface"),
             'check': None
         }
 

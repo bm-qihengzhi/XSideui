@@ -118,8 +118,21 @@
         <source>Empty Data</source>
         <translation>空数据</translation>
     </message>
-
-
-
+    <message>
+        <source>Save Image</source>
+        <translation>保存图片</translation>
+    </message>
+    <message>
+        <source>Copy Image</source>
+        <translation>复制图片</translation>
+    </message>
+    <message>
+        <source>Refresh</source>
+        <translation>刷新</translation>
+    </message>
+    <message>
+        <source>Images (*.png *.jpg);;All Files (*)</source>
+        <translation>图片 (*.png *.jpg);;所有文件 (*)</translation>
+    </message>
 </context>
 </TS>

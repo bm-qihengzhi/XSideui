@@ -5,14 +5,15 @@
 from typing import Union
 from ..utils.qt_compat import (QDateEdit, QDate)
 from ..utils.border import install_input_border
+from ..utils.background import BackgroundMixin
 from .xarrowbutton import XArrowButton
 from ..icon import IconName
 from ..theme import theme_manager
 from ..xenum import XSize
 
 
-class XDateEdit(QDateEdit):
-    def __init__(self, size: Union[XSize, str] = XSize.DEFAULT, parent=None):
+class XDateEdit(BackgroundMixin, QDateEdit):
+    def __init__(self, size: Union[XSize, str] = XSize.DEFAULT, parent=None, background=None):
         """初始化日期编辑框组件。
 
             Args:
@@ -34,6 +35,7 @@ class XDateEdit(QDateEdit):
 
         theme_manager.theme_changed.connect(self._on_theme_changed)
         self._border_overlay = install_input_border(self)
+        self._init_background(background, self, "QDateEdit#xqdateedit")
 
     def _parse_size(self, size: Union[XSize, str]) -> str:
         if isinstance(size, XSize):

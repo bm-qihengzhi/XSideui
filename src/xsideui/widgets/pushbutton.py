@@ -108,12 +108,14 @@ class XPushButton(QPushButton):
         color_key = self._color if self._color in (
             "primary", "success", "warning", "danger", "tertiary", "secondary"
         ) else "primary"
-        base = getattr(theme_manager.colors, color_key, theme_manager.colors.primary)
+        base = theme_manager.color_qcolor(self._color, theme_manager.color("primary"))
 
         if not self.isEnabled():
             if variant == "solid":
                 return None
-            return alpha_color(base, 0.3)
+            return theme_manager.semantic_color(
+                "border.disabled", theme_manager.color("border.default")
+            )
 
         active = self.underMouse() or self.isDown()
         if variant == "solid":
@@ -124,6 +126,18 @@ class XPushButton(QPushButton):
             return alpha_color(base, 0.3) if active else alpha_color(base, 0.1)
         return base
 
+
+    def _icon_color(self) -> str:
+        if not self.isEnabled():
+            return theme_manager.semantic_color("icon.disabled")
+        if self._variant == "solid":
+            return theme_manager.semantic_color("text.inverse")
+        value = str(self._color)
+        if value.lower() in ("secondary", "tertiary"):
+            return theme_manager.semantic_color(f"icon.{value.lower()}")
+        if value.startswith("#"):
+            return value
+        return theme_manager.color(value, theme_manager.color("primary"))
 
     def _get_icon_size(self) -> int:
         """根据按钮尺寸获取对应的图标尺寸
@@ -182,10 +196,7 @@ class XPushButton(QPushButton):
 
 
         self._loading_frame = (self._loading_frame + 1) % 12
-        if self._variant == "solid":
-            color = "#F1F1F1"
-        else:
-            color = getattr(theme_manager.colors, self._color, "#165dff")
+        color = self._icon_color()
 
         dpr = self.devicePixelRatioF()
         icon_size = self._get_icon_size()
@@ -240,10 +251,7 @@ class XPushButton(QPushButton):
         if not hasattr(self, '_x_icon_name') or not self._x_icon_name or self._color is None:
             return
 
-        if self._variant == "solid":
-            base_color = "#F1F1F1"
-        else:
-            base_color = getattr(theme_manager.colors, self._color, "#165dff")
+        base_color = self._icon_color()
 
 
         icon_size = self._get_icon_size()

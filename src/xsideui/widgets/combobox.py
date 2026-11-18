@@ -1,7 +1,8 @@
 from typing import Union
 
 from ..utils.qt_compat import (QComboBox, QCompleter, QListView, QWidget, Qt, QEvent, QIcon, QStyledItemDelegate, QTimer)
-from ..utils.border import XBorderOverlay, theme_radius, SIZE_RADIUS_KEY
+from ..utils.border import XBorderOverlay, input_state_color, theme_radius, SIZE_RADIUS_KEY
+from ..utils.background import BackgroundMixin
 from ..theme import theme_manager
 from .xarrowbutton import XArrowButton
 from ..icon import IconName
@@ -9,7 +10,7 @@ from ..xenum import XSize
 from ..i18n import XI18N
 
 
-class XComboBox(QComboBox):
+class XComboBox(QComboBox, BackgroundMixin):
     """下拉框组件"""
 
     def __init__(
@@ -17,7 +18,8 @@ class XComboBox(QComboBox):
             size: Union[XSize, str] = XSize.DEFAULT,
             border_visible: bool = True,
             searchable: bool = False,
-            parent=None
+            parent=None,
+            background=None
     ):
         """初始化下拉框组件。
 
@@ -44,18 +46,15 @@ class XComboBox(QComboBox):
             radius=lambda: theme_radius(SIZE_RADIUS_KEY.get(self._size_value, "m")),
             color=self._border_color,
         )
+        self._init_background(background, self, "QComboBox#xcombobox")
 
     def _border_color(self):
         if self.property("borderVisible") == "none":
             return None
-        if not self.isEnabled():
-            return theme_manager.colors.border
         line_edit = self.lineEdit()
-        if self.hasFocus() or (line_edit is not None and line_edit.hasFocus()):
-            return theme_manager.colors.primary
-        if self.underMouse():
-            return theme_manager.colors.text_2
-        return theme_manager.colors.border
+        if line_edit is not None and line_edit.hasFocus():
+            return theme_manager.semantic_color("border.focus", theme_manager.color("primary"))
+        return input_state_color(self)
 
 
     def _setup_search(self):
@@ -154,6 +153,10 @@ class XComboBox(QComboBox):
         container_obj = self.view().parent()
         if isinstance(container_obj, QWidget):
             container_obj.setWindowFlags(container_obj.windowFlags() | Qt.NoDropShadowWindowHint)
+            # Qt 6.8 会给下拉弹层挂 QGraphicsDropShadowEffect（深色投影），
+            # NoDropShadowWindowHint 不会移除它，这里统一清掉
+            if container_obj.graphicsEffect() is not None:
+                container_obj.setGraphicsEffect(None)
 
     def showPopup(self):
         """显示下拉列表"""
@@ -161,6 +164,8 @@ class XComboBox(QComboBox):
         # 修正某些版本下弹出层宽度不一致的问题
         popup = self.view().parentWidget()
         if popup:
+            if popup.graphicsEffect() is not None:
+                popup.setGraphicsEffect(None)
             popup.setMinimumWidth(self.width())
             # 设置弹出层与 combobox 之间的间距
             popup.move(popup.x(), popup.y() + 6)

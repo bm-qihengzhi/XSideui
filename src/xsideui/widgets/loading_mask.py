@@ -125,7 +125,7 @@ class XLoadingMask(QFrame):
         使用 QPainter 绘制双层圆弧，实现流畅的旋转效果。
         主圆弧使用主题色，次圆弧使用半透明主题色（残影效果）。
         """
-        primary_color = theme_manager.colors.primary
+        primary_color = theme_manager.color("primary")
 
         # 创建透明背景的 pixmap
         pixmap = QPixmap(self._icon_size, self._icon_size)

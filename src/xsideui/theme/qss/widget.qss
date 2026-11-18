@@ -3,6 +3,14 @@
 
 
 QFrame#MainFrame {
-    background-color: {bg_0};
+    background-color: {bg_canvas};
 }
 
+QFrame#XWidgetContent {
+    background-color: {bg_surface};
+}
+
+/* Per-widget background overrides */
+QFrame#XWidgetContent[bgMode="surface"] { background-color: {bg_surface}; }
+QFrame#XWidgetContent[bgMode="canvas"] { background-color: {bg_canvas}; }
+QFrame#XWidgetContent[bgMode="transparent"] { background-color: transparent; }

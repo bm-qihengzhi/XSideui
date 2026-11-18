@@ -343,7 +343,7 @@ class XSideUiDemo(XWidget):
             "选项 9：QSS样式控制",
         ])
         item = QListWidgetItem('带图标的Item')
-        item.setIcon(XIcon(IconName.SHARE).icon())
+        item.setIcon(XIcon.get(IconName.SHARE).icon())
         default_list.addItem(item)
         tab3_layout.addWidget(default_list)
 

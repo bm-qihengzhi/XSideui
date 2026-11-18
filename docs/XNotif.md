@@ -18,6 +18,7 @@ from xsideui import XNotif
 |------|------|--------|------|
 | `text` | str | "" | 通知文本内容（最多 500 字符） |
 | `parent` | QWidget | None | 父组件 |
+| `background` | str / None | None | 实例背景覆盖 |
 | `position` | XNotif.Pos 或 str | "center" | 显示位置 |
 | `duration` | int | 2000 | 自动消失时间（毫秒），0 表示不自动消失 |
 | `show_close` | bool | True | 是否显示关闭按钮 |
@@ -102,3 +103,23 @@ XNotif.warning("第三条通知", position="top_right")
 - ✅ 文本长度限制（500 字符）
 - ✅ 多通知自动堆叠
 - ✅ 可配置动画开关
+
+## 背景覆盖
+
+构造函数支持 `background=None`，也可以实例级修改：
+
+```python
+widget.set_background("surface")      # 默认表面
+widget.set_background("canvas")       # 画布
+widget.set_background("transparent")  # 透明，继承父级
+widget.set_background("#RRGGBB")      # 自定义颜色
+widget.set_background(None)           # 恢复默认
+widget.background()                   # 读取当前设置
+```
+
+背景模式会跟随明暗主题切换；自定义颜色只在当前实例生效。
+
+## 主题与图标
+
+通知主图标保存 `IconName + XColor` 语义 token，主题切换后自动重建图标，不需要手动刷新。
+

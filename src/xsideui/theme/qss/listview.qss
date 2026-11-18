@@ -1,7 +1,7 @@
 /* XListView QSS Styles */
 
 QListView#XListView {
-    background-color: {bg_1};
+    background-color: {bg_surface};
     border: none;
     border-radius: {radius_m};
     font-family: {font_family};
@@ -22,41 +22,51 @@ QListView#XListView[hasBorder="false"] {
 
 /* 交替行颜色 */
 QListView#XListView[alternatingColors="true"] {
-    background-color: {bg_1};
+    background-color: {bg_surface};
 }
 
 QListView#XListView[alternatingColors="true"]::item:alternate {
-    background-color: {bg_2};
+    background-color: transparent;
 }
 
 /* 列表项样式 */
 /* 左右留白由 item delegate 控制（QSS item padding 不会移动文本） */
 QListView#XListView::item {
-    color: {text_1};
+    color: {text_primary};
     text-align: left;
     padding: {spacing_m} 0px;
     min-height: 32px;
     border: none;
 }
 
-/* 悬停效果 */
+/* 悬停效果：底色由 delegate 绘制，QSS 置空避免叠加 */
 QListView#XListView::item:hover {
-    background-color: {fill_alpha_1};
+    background-color: transparent;
 }
 
 /* 选中状态 */
 QListView#XListView::item:selected {
-    background-color: {primary_alpha_1};
-    color: {primary};
+    background-color: transparent;
+    color: {text_primary};
 }
 
 /* 选中并悬停 */
 QListView#XListView::item:selected:hover {
-    background-color: {primary_alpha_3};
+    background-color: transparent;
 }
 
 /* 拖拽指示器 */
 QListView#XListView::dropIndicator {
     border: 2px solid {primary};
-    background-color: {primary_alpha_1};
+    background-color: {fill_selected};
 }
+
+QWidget#XListViewEmpty {
+    background: transparent;
+}
+
+
+/* Per-widget background overrides */
+QListView#XListView[bgMode="surface"] { background-color: {bg_surface}; }
+QListView#XListView[bgMode="canvas"] { background-color: {bg_canvas}; }
+QListView#XListView[bgMode="transparent"] { background-color: transparent; }

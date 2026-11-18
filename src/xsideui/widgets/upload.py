@@ -2,8 +2,9 @@ from pathlib import Path
 from typing import List, Optional
 
 from .. import XIcon
-from ..utils.qt_compat import (QDragEnterEvent, QDropEvent, QMouseEvent, QDragMoveEvent,QWidget, QVBoxLayout, QFileDialog,QThread, Signal, Qt, QSize, QFileInfo, QCursor)
+from ..utils.qt_compat import (QDragEnterEvent, QDropEvent, QMouseEvent, QDragMoveEvent,QWidget, QVBoxLayout, QFileDialog,QThread, Signal, Qt, QSize, exec_dialog, exec_menu, QFileInfo, QCursor)
 from ..utils.border import XBorderOverlay, theme_radius, alpha_color
+from ..utils.background import BackgroundMixin
 from .label import XLabel
 from .pushbutton import XPushButton
 from .menu import XMenu
@@ -108,7 +109,7 @@ class FileProcessThread(QThread):
         return True
 
 
-class XUpload(QWidget):
+class XUpload(QWidget, BackgroundMixin):
     """
     XUpload - 极致性能的上传触发组件
 
@@ -136,6 +137,7 @@ class XUpload(QWidget):
             icon_size: int = 48,
             show_border: bool = True,
             parent: Optional[QWidget] = None,
+            background=None,
     ):
         """
         初始化高性能上传触发组件。
@@ -179,6 +181,7 @@ class XUpload(QWidget):
         # 开启顶级组件接受拖拽，并通过事件穿透确保子组件不干扰
         self.setAcceptDrops(True)
         self._init_ui(mini_height, show_border)
+        self._init_background(background, self.drop_area, "QWidget#xupload-drop-area")
 
         # 监听主题切换
         theme_manager.theme_changed.connect(self._on_theme_changed)
@@ -246,8 +249,8 @@ class XUpload(QWidget):
             return None
         dragging = str(self.drop_area.property("dragging")).lower() == "true"
         if dragging or self.drop_area.underMouse():
-            return alpha_color(theme_manager.colors.success, 0.3)
-        return theme_manager.colors.border
+            return alpha_color(theme_manager.color("success"), 0.3)
+        return theme_manager.color("border.default")
 
     def _border_dashed(self):
         return str(self.drop_area.property("dragging")).lower() != "true"
@@ -376,7 +379,7 @@ class XUpload(QWidget):
         dialog.setWindowTitle("选择文件夹")
         dialog.setFileMode(QFileDialog.Directory)
         dialog.setOption(QFileDialog.ShowDirsOnly, True)
-        if dialog.exec_():
+        if exec_dialog(dialog):
             paths = dialog.selectedFiles()
             if paths:
                 self._start_scan([paths[0]])
@@ -388,7 +391,7 @@ class XUpload(QWidget):
         dialog.setWindowTitle("选择文件")
         dialog.setFileMode(QFileDialog.ExistingFiles)
         dialog.setNameFilter(self._get_dialog_filter())
-        if dialog.exec_():
+        if exec_dialog(dialog):
             files = dialog.selectedFiles()
             if files:
                 self._start_scan(files)
@@ -398,7 +401,7 @@ class XUpload(QWidget):
         menu = XMenu(parent=self)
         act_file = menu.add_action("选择文件…")
         act_folder = menu.add_action("选择文件夹…")
-        chosen = menu.exec_(QCursor.pos())
+        chosen = exec_menu(menu, QCursor.pos())
         if chosen == act_file:
             self._browse_files()
         elif chosen == act_folder:

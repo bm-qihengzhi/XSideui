@@ -1,4 +1,4 @@
-from ..utils.qt_compat import QVBoxLayout, QHBoxLayout, QWidget, Qt
+from ..utils.qt_compat import QVBoxLayout, QHBoxLayout, QWidget, Qt, exec_dialog
 from ..icon import IconName
 from ..xenum import XButtonVariant, XColor, XSize
 from .dialog import XDialog
@@ -12,7 +12,7 @@ class XMessageBox(XDialog):
     消息提示框,支持原生调用方式及自定义组件嵌入
     """
 
-    def __init__(self, title="提示", text="", icon: IconName = None, color: XColor = XColor.SECONDARY, parent=None):
+    def __init__(self, title="提示", text="", icon: IconName = None, color: XColor = XColor.SECONDARY, parent=None, background=None):
         """初始化消息提示框。
 
             Args:
@@ -22,7 +22,7 @@ class XMessageBox(XDialog):
                 color: 主题颜色。主要影响图标颜色或顶部装饰条，默认为次要（Secondary）灰色。
                 parent: 父窗口。
             """
-        super().__init__(title=title, parent=parent)
+        super().__init__(title=title, parent=parent, background=background)
         self._text = text
         self._on_confirm_callback = None
 
@@ -32,7 +32,6 @@ class XMessageBox(XDialog):
         self.hide_theme_button()
         self.setMinimumWidth(300)
         if icon:
-            print(icon)
             self.set_logo(XIcon.get(name=icon, color=color).icon())
 
         # 2. 初始化UI结构
@@ -72,6 +71,7 @@ class XMessageBox(XDialog):
         self.yes_btn = XPushButton("Ok", variant=XButtonVariant.SOLID, size=XSize.SMALL)
         self.yes_btn.setMinimumWidth(70)  # 保证按钮不会太窄
         self.yes_btn.clicked.connect(self._on_yes_clicked)
+        self.yes_btn.setDefault(True)  # 确认框回车 = 确定
 
         self.button_layout.addWidget(self.yes_btn)
         self.container_layout.addStretch()
@@ -136,7 +136,7 @@ class XMessageBox(XDialog):
         # 设置回调函数
         if on_confirm:
             dlg.set_on_confirm(on_confirm)
-        return dlg.exec_()
+        return exec_dialog(dlg)
 
     @classmethod
     def ask(cls, parent, title, text, widget=None, layout=None, on_confirm=None):
@@ -167,6 +167,7 @@ class XMessageBox(XDialog):
             size=XSize.SMALL,
         )
         cancel_btn.setMinimumWidth(70)
+        cancel_btn.setAutoDefault(False)
         cancel_btn.clicked.connect(dlg.reject)
 
         # 插入到确定按钮左侧（弹簧之后，确定按钮之前）
@@ -176,4 +177,4 @@ class XMessageBox(XDialog):
         if on_confirm:
             dlg.set_on_confirm(on_confirm)
 
-        return dlg.exec_()
+        return exec_dialog(dlg)

@@ -4,15 +4,16 @@ from ..theme import theme_manager
 from .pushbutton import XPushButton
 from ..xenum import XButtonVariant, XSize, XColor
 from .label import XLabel
-from ..icon import XIcon, IconName
+from ..utils.background import BackgroundMixin
+from ..icon import IconName
 
 
-class XCollapse(QWidget):
+class XCollapse(QWidget, BackgroundMixin):
     """折叠面板"""
 
     state_changed = Signal(bool)
 
-    def __init__(self, title: str = "", expanded: bool = False, parent=None):
+    def __init__(self, title: str = "", expanded: bool = False, parent=None, background=None):
         super().__init__(parent)
         """初始化折叠面板组件。
 
@@ -23,6 +24,7 @@ class XCollapse(QWidget):
             """
         self.collapsed = not expanded
         self._setup_ui(title)
+        self._init_background(background, self.container, "QFrame#xcollapse-container")
 
         # 初始状态同步
         if self.collapsed:
@@ -46,7 +48,7 @@ class XCollapse(QWidget):
         self._border_overlay = XBorderOverlay(
             self.container,
             radius=theme_radius("m"),
-            color=lambda: theme_manager.colors.border,
+            color=lambda: theme_manager.color("border.default"),
         )
 
         self.header = QFrame()
@@ -91,9 +93,7 @@ class XCollapse(QWidget):
         return super().eventFilter(obj, event)
 
     def _update_arrow(self):
-        icon_name = XIcon.get(IconName.RIGHT, color=XColor.TERTIARY).icon() if self.collapsed else XIcon.get(
-            IconName.DOWN, color=XColor.TERTIARY).icon()
-        self.arrow.setIcon(icon_name)
+        self.arrow.set_x_icon(IconName.RIGHT if self.collapsed else IconName.DOWN)
 
     def toggle_panel(self):
         if self.anim_height.state() == QPropertyAnimation.Running:

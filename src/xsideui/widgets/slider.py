@@ -124,14 +124,9 @@ class XSlider(QSlider):
         theme_manager.theme_changed.connect(self._on_theme_changed)
 
     def _parse_color(self, color):
-        colors = theme_manager.colors
-        if not color: return QColor(colors.primary)
-        c_name = color.value if isinstance(color, XColor) else str(color).lower()
-        color_map = {
-            'primary': colors.primary, 'secondary': colors.secondary,
-            'success': colors.success, 'warning': colors.warning, 'danger': colors.danger
-        }
-        return QColor(color_map.get(c_name, c_name))
+        if isinstance(color, XColor):
+            color = color.value
+        return theme_manager.color_qcolor(color or "primary", theme_manager.color("primary"))
 
     @Property(float)
     def handle_scale(self):
@@ -157,7 +152,6 @@ class XSlider(QSlider):
 
         painter.setRenderHints(render_hints)
 
-        colors = theme_manager.colors
         is_hor = self.orientation() == Qt.Horizontal
 
         W, H = self.width(), self.height()
@@ -175,7 +169,7 @@ class XSlider(QSlider):
 
         # 1. 绘制背景轨道
         painter.setPen(Qt.NoPen)
-        painter.setBrush(QColor(colors.fill))
+        painter.setBrush(QColor(theme_manager.semantic_color("fill.track", theme_manager.color("fill.track"))))
         painter.drawRoundedRect(groove_rect, gh / 2, gh / 2)
         # 2. 计算位置
         slider_pos = self.style().sliderPositionFromValue(
@@ -211,10 +205,10 @@ class XSlider(QSlider):
 
         current_radius = (hd / 2) * self._handle_scale
         if not self.isEnabled():
-            painter.setBrush(QColor(colors.fill))
+            painter.setBrush(QColor(theme_manager.semantic_color("fill.track", theme_manager.color("fill.track"))))
             painter.setPen(Qt.NoPen)
         else:
-            painter.setBrush(QColor(colors.bg_1))
+            painter.setBrush(QColor(theme_manager.semantic_color("bg.surface", theme_manager.color("bg.surface"))))
             pen = QPen(self._color)
             pen.setWidthF(2.0 * self._handle_scale)
             painter.setPen(pen)

@@ -19,7 +19,7 @@ from xsideui import XCheckBox
 | `text` | str | "" | 复选框文本内容 |
 | `checked` | bool | False | 是否选中 |
 | `size` | XSize | XSize.DEFAULT | 复选框尺寸 |
-| `color` | XColor 或 str | None | 复选框颜色 |
+| `color` | XColor 或 str | XColor.PRIMARY | 复选框颜色 |
 | `parent` | QWidget | None | 父组件 |
 
 ## 尺寸

@@ -17,8 +17,12 @@ from xsideui import XTableWidget
 | `column_widths` | list | None | 列宽列表，-1 表示自动拉伸 |
 | `alignment` | Qt.Alignment | Qt.AlignLeft \| Qt.AlignVCenter | 对齐方式 |
 | `style` | Style 或 str | Style.DEFAULT | 表格样式类型 |
-| `row_height` | int | 40 | 行高（像素） |
+| `row_height` | int | 48 | 行高（像素） |
 | `parent` | QWidget | None | 父组件 |
+| `row_hover` | bool | False | 兼容参数，等价于 `hover_mode="row"` |
+| `select_mode` | str | "row" | 选中粒度：`"row"` 整行 / `"cell"` 单元格 |
+| `hover_mode` | str | "none" | 悬停粒度：`"none"` / `"row"` 整行 / `"cell"` 单元格 |
+| `background` | str / None | None | 实例背景覆盖：surface / canvas / transparent / #RRGGBB |
 
 ## 样式
 
@@ -36,6 +40,27 @@ from xsideui import XTableWidget
 | `set_alignment(alignment)` | 设置表格内容对齐方式 | XTableWidget |
 | `set_style_type(style)` | 设置表格样式类型 | XTableWidget |
 | `set_row_height(height)` | 设置行高 | XTableWidget |
+| `set_select_mode(mode)` | 切换 "row" / "cell" 选中粒度（会清空当前选中） | XTableWidget |
+| `set_hover_mode(mode)` | 切换 "row" / "cell" / "none" 悬停粒度 | XTableWidget |
+
+## 选中与悬停
+
+默认是整行选中 + 无 hover。需要鼠标反馈或单元格粒度时显式配置：
+
+```python
+# 整行 hover + 整行选中（推荐）
+table = XTableWidget(select_mode="row", hover_mode="row")
+
+# 单元格 hover + 单元格选中
+table = XTableWidget(select_mode="cell", hover_mode="cell")
+
+# 运行期切换
+table.set_hover_mode("cell")
+table.set_select_mode("cell")
+```
+
+- 斑马纹使用 `fill.row_alternate`，hover 使用 `fill.row_hover`，选中行/选中格使用 `fill.row_selected`，三档依次加深；选中行/选中格不会再叠一层 hover。
+- 整行模式下底色由 delegate 一次铺满整行（含最后一列右侧留白），不会出现逐格拼接的竖缝。
 
 ## 示例
 
@@ -84,3 +109,23 @@ table.set_row_height(50)
 - ✅ 整行 hover：鼠标经过时整行高亮，选中行不会重复叠加
 - ✅ 像素级滚动：精确控制滚动行为
 - ✅ 无网格线：简洁的视觉设计
+
+## 背景覆盖
+
+构造函数支持 `background=None`，也可以实例级修改：
+
+```python
+widget.set_background("surface")      # 默认表面
+widget.set_background("canvas")       # 画布
+widget.set_background("transparent")  # 透明，继承父级
+widget.set_background("#RRGGBB")      # 自定义颜色
+widget.set_background(None)           # 恢复默认
+widget.background()                   # 读取当前设置
+```
+
+背景模式会跟随明暗主题切换；自定义颜色只在当前实例生效。
+
+## 主题与图标
+
+`QTableWidgetItem.setIcon(XIcon.get(..., size=16).icon())` 使用 live QIcon，会跟随主题切换；外部普通 `QIcon` / `QPixmap` 保持静态。内置空状态图标会在主题和屏幕 DPR 变化时重新生成。
+

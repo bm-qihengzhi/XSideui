@@ -1,6 +1,6 @@
 QFrame#xloadingmask {
     /* 建议直接在这里通过颜色变量控制遮罩深度 */
-    background-color: {fill_alpha_6};
+    background-color: {bg_mask};
     border: none;
 }
 

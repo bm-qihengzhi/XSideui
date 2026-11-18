@@ -62,16 +62,16 @@ class TableExample(XWidget):
 
     def setup_table(self):
         self.layout.addWidget(XLabel('默认表格', style=XLabel.Style.H2))
-        table = XTableWidget(style="default")
+        table = XTableWidget(style="default", hover_mode="row", select_mode="row")
         self.layout.addWidget(table)
 
 
         self.layout.addWidget(XLabel('斑马纹表格', style=XLabel.Style.H2))
-        table_striped = XTableWidget(style="striped")
+        table_striped = XTableWidget(style="striped",  hover_mode="cell", select_mode="cell")
         self.layout.addWidget(table_striped)
 
 
-        # QTimer.singleShot(100, lambda: self.add_table_bata(table))
+        QTimer.singleShot(100, lambda: self.add_table_bata(table))
         QTimer.singleShot(200, lambda: self.add_table_bata(table_striped))
 
 

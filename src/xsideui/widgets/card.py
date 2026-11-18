@@ -4,6 +4,7 @@ from ..utils.border import XBorderOverlay, theme_radius
 from ..theme import theme_manager
 from .divider import XDivider
 from .label import XLabel
+from ..utils.background import BackgroundMixin
 
 
 class GroupProxy:
@@ -69,7 +70,7 @@ class LayoutCleanerMixin:
             del item
 
 
-class XCardBase(QWidget, LayoutCleanerMixin):
+class XCardBase(QWidget, LayoutCleanerMixin, BackgroundMixin):
     """
     卡片基础组件
 
@@ -81,7 +82,7 @@ class XCardBase(QWidget, LayoutCleanerMixin):
 
     clicked = Signal()
 
-    def __init__(self, parent=None):
+    def __init__(self, parent=None, background=None):
         """
         Args:
             parent: 父组件
@@ -98,14 +99,15 @@ class XCardBase(QWidget, LayoutCleanerMixin):
             radius=theme_radius("m"),
             color=self._card_border_color,
         )
+        self._init_background(background, self.container, "QWidget#xcard-container")
 
     def _card_border_color(self, hovered=None):
         """卡片边框颜色：仅可点击卡片在 hover 时加深。"""
         if hovered is None:
             hovered = self.container.underMouse()
         if hovered and getattr(self, "_clickable", False):
-            return theme_manager.colors.text_3
-        return theme_manager.colors.border
+            return theme_manager.color("text.tertiary")
+        return theme_manager.color("border.default")
 
     def create_layout(self, parent_or_layout, is_vbox=True, margins=(0, 0, 0, 0), spacing=2):
         """
@@ -157,7 +159,7 @@ class XCard(XCardBase):
     基础卡片组件
     """
 
-    def __init__(self, padding=(11, 11, 11, 11), spacing=8, clickable=False, parent=None):
+    def __init__(self, padding=(11, 11, 11, 11), spacing=8, clickable=False, parent=None, background=None):
         """初始化布局容器。
 
             Args:
@@ -168,7 +170,7 @@ class XCard(XCardBase):
                     并通常会显示点击态（如手型光标或背景变色）。
                 parent: 父组件。指定该容器所属的父级 QWidget。
             """
-        super().__init__(parent)
+        super().__init__(parent, background=background)
         self._clickable = clickable
         self._layout = self.create_layout(self.container, is_vbox=False, margins=padding, spacing=spacing)
         self.setCursor(Qt.PointingHandCursor if clickable else Qt.ArrowCursor)
@@ -235,7 +237,7 @@ class XHeaderCard(XCardBase):
         GROUP = 'group'
 
     def __init__(self, title="", header_padding=(11, 11, 11, 11), content_padding=(11, 11, 11, 11), spacing=8,
-                 parent=None):
+                 parent=None, background=None):
         """初始化带标题栏的容器组件。
 
             Args:
@@ -247,7 +249,7 @@ class XHeaderCard(XCardBase):
                 spacing: 内容区内部组件之间的间距（像素）。
                 parent: 父级组件。
             """
-        super().__init__(parent)
+        super().__init__(parent, background=background)
         container_layout = self.create_layout(self.container, is_vbox=True)
 
         self.header = self.create_widget("xcard-header")
@@ -322,7 +324,7 @@ class XGroupCard(XCardBase):
         GROUP = 'group'
 
     def __init__(self, title="", header_padding=(11, 11, 11, 11), group_padding=(11, 11, 11, 11), spacing=8,
-                 parent=None):
+                 parent=None, background=None):
         """初始化分组容器组件。
 
             Args:
@@ -334,7 +336,7 @@ class XGroupCard(XCardBase):
                 spacing: 分组内部件之间的间距。控制内容区各子组件的垂直或水平间距。
                 parent: 父级组件。
             """
-        super().__init__(parent)
+        super().__init__(parent, background=background)
         self._group_padding = group_padding
         self._spacing = spacing
         self.group_layouts = []

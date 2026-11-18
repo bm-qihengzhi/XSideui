@@ -1,16 +1,16 @@
 /* 数字输入框组件 */
 QSpinBox#xspinbox,
 QDoubleSpinBox#xspinbox {
-    background-color: {bg_2};
+    background-color: {bg_surface};
     border: 1px solid transparent;
     border-radius: {radius_s};
     padding: {spacing_s} {spacing_m};
     padding-right: 32px;
-    color: {text_1};
+    color: {text_primary};
     font-family: {font_family};
     font-size: {font_size_m};
     selection-background-color: transparent;
-    selection-color: {text_1};
+    selection-color: {text_primary};
 }
 
 QSpinBox#xspinbox[componentSize="large"],
@@ -57,7 +57,7 @@ QDoubleSpinBox#xspinbox:focus {
 
 QSpinBox#xspinbox:disabled,
 QDoubleSpinBox#xspinbox:disabled {
-    background-color: {bg_2};
+    background-color: {bg_canvas};
     color: {text_disabled};
     border-color: transparent;
 }
@@ -80,17 +80,13 @@ QDoubleSpinBox#xspinbox QPushButton {
     background-color: transparent;
 }
 
-QSpinBox#xspinbox QPushButton:hover,
-QDoubleSpinBox#xspinbox QPushButton:hover {
-    background-color: {fill_alpha_2};
-}
-
-QSpinBox#xspinbox QPushButton:pressed,
-QDoubleSpinBox#xspinbox QPushButton:pressed {
-    background-color: {fill_alpha_3};
-}
-
 QSpinBox#xspinbox QPushButton:disabled,
 QDoubleSpinBox#xspinbox QPushButton:disabled {
     background-color: transparent;
 }
+
+
+/* Per-widget background overrides */
+QSpinBox#xspinbox, QDoubleSpinBox#xspinbox[bgMode="surface"] { background-color: {bg_surface}; }
+QSpinBox#xspinbox, QDoubleSpinBox#xspinbox[bgMode="canvas"] { background-color: {bg_canvas}; }
+QSpinBox#xspinbox, QDoubleSpinBox#xspinbox[bgMode="transparent"] { background-color: transparent; }

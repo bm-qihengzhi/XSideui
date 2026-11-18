@@ -2,10 +2,19 @@
 from pathlib import Path
 from typing import List, Optional, Dict
 
+from .. import _resources
 from ..utils.qt_compat import (
     QObject, QTranslator, QCoreApplication,
     QEvent, Signal, get_translations_path
 )
+
+
+def _read_pkg_qm(lang_code: str) -> bytes:
+    """从包内读取内置译文数据（真实目录与 zipimport 均走单句柄缓存）。
+
+    读取失败抛 FileNotFoundError / OSError / KeyError。
+    """
+    return _resources.read_bytes(f'i18n/langs/{lang_code}.qm')
 
 
 
@@ -53,6 +62,9 @@ class I18nManager(QObject):
 
         # 默认语言文件存放路径（组件库内置翻译位于 langs 目录）
         self.base_lang_path = Path(__file__).parent / "langs"
+
+        # 内置译文的 bytes 引用（zipimport 下按 bytes 加载时防提前回收）
+        self._lib_qm_bytes = None
 
         # 存储自定义路径: [{"path": str, "context": str}, ...]
         self._custom_paths = []
@@ -158,6 +170,44 @@ class I18nManager(QObject):
                     app.installTranslator(t)
                     self.custom_translators.append(t)
 
+    def _load_lib_translation(self, lang_code: str) -> bool:
+        """加载组件库自身翻译（zipimport 兼容）。
+
+        zip 打包环境下 ``Path(__file__).parent`` 不可遍历，必须通过
+        ``importlib.resources`` 的 Traversable 读取包内数据并按 bytes 加载；
+        bytes 加载不可用（如 PySide2 的重载差异）时回退真实目录路径。
+
+        :param lang_code: 语言代码，如 'zh_CN'
+        """
+        app = QCoreApplication.instance()
+        app_translator = self.app_translator
+
+        data = None
+        try:
+            data = _read_pkg_qm(lang_code)
+        except (FileNotFoundError, OSError, ModuleNotFoundError):
+            data = None
+
+        if data is not None:
+            try:
+                ok = app_translator.load(data)  # bytes 重载
+            except (TypeError, ValueError):
+                ok = False
+            if ok:
+                # 保留 bytes 引用，防止 Qt 侧未持拷贝时 Python 侧提前回收
+                self._lib_qm_bytes = data
+                app.installTranslator(app_translator)
+                return True
+
+        # 回退：常规目录安装的旧路径逻辑
+        lib_qm = self.base_lang_path / f"{lang_code}.qm"
+        if not lib_qm.exists():
+            return False
+        if not app_translator.load(str(lib_qm)):
+            return False
+        app.installTranslator(app_translator)
+        return True
+
     def set_language(self, lang_code: str) -> bool:
         """
         切换全局语言
@@ -170,11 +220,8 @@ class I18nManager(QObject):
         self.current_lang = lang_code
 
         # 1. 加载组件库自身翻译
-        lib_qm = self.base_lang_path / f"{lang_code}.qm"
         app.removeTranslator(self.app_translator)
-        if lib_qm.exists():
-            if self.app_translator.load(str(lib_qm)):
-                app.installTranslator(self.app_translator)
+        self._load_lib_translation(lang_code)
 
         # 2. 加载 Qt 标准对话框等翻译
         app.removeTranslator(self.qt_translator)

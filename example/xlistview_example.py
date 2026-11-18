@@ -5,15 +5,20 @@ XListView 组件使用示例
 
 import sys
 try:
-    from PySide2.QtWidgets import QApplication, QVBoxLayout, QWidget
+    from PySide2.QtWidgets import (
+        QApplication, QVBoxLayout, QWidget, QAbstractItemView,
+    )
     from PySide2.QtGui import QStandardItemModel, QStandardItem
     from PySide2.QtCore import Qt
 except ImportError:
-    from PySide6.QtWidgets import QApplication, QVBoxLayout, QWidget
+    from PySide6.QtWidgets import (
+        QApplication, QVBoxLayout, QWidget, QAbstractItemView,
+    )
     from PySide6.QtGui import QStandardItemModel, QStandardItem
     from PySide6.QtCore import Qt
 
 from src.xsideui import XLabel, XListView, XWidget, XPushButton, XPushButtonGroup, XCard, XGroupBox
+from src.xsideui.utils.qt_compat import exec_app
 from src.xsideui.xenum import XSize
 
 
@@ -34,7 +39,7 @@ class XListViewDemo(XWidget):
 
         # 基础示例
         content_layout.addWidget(XLabel("基础列表示例", style=XLabel.Style.H3))
-        self.list_view = XListView(show_border=True)
+        self.list_view = XListView(show_border=False, separator_visible=True)
         self._setup_model()
         content_layout.addWidget(self.list_view)
 
@@ -98,26 +103,12 @@ class XListViewDemo(XWidget):
 
     def _change_selection_mode(self, index):
         """改变选择模式"""
-        # from PySide6.QtWidgets import QAbstractItemView
-        try:
-            from PySide2.QtWidgets import QAbstractItemView as AIV
-        except ImportError:
-            from PySide6.QtCore import Qt as p6Qt
-            # PySide6 方式
-            modes = [
-                QAbstractItemView.SingleSelection,
-                QAbstractItemView.MultiSelection,
-                QAbstractItemView.ExtendedSelection,
-                QAbstractItemView.NoSelection
-            ]
-        else:
-            modes = [
-                AIV.SingleSelection,
-                AIV.MultiSelection,
-                AIV.ExtendedSelection,
-                AIV.NoSelection
-            ]
-
+        modes = [
+            QAbstractItemView.SingleSelection,
+            QAbstractItemView.MultiSelection,
+            QAbstractItemView.ExtendedSelection,
+            QAbstractItemView.NoSelection,
+        ]
         if index < len(modes):
             self.list_view.set_selection_mode(modes[index])
 
@@ -126,4 +117,4 @@ if __name__ == "__main__":
     app = QApplication(sys.argv)
     demo = XListViewDemo()
     demo.show()
-    sys.exit(app.exec_())
+    sys.exit(exec_app(app))

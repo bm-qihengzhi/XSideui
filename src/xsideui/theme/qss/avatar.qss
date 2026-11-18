@@ -7,7 +7,7 @@ QLabel#xavatar {
     border-radius: {radius_s};
     min-width: 40px;
     min-height: 40px;
-    color: {bg_0};
+    color: {bg_canvas};
     font-family: {font_family};
     font-size: {font_size_l};
     font-weight: {font_weight_medium};

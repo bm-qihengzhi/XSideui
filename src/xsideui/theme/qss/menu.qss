@@ -1,5 +1,5 @@
 QMenu#xmenu {
-    background-color: {bg_1};
+    background-color: {bg_surface};
     border: 1px solid transparent;
     border-radius: {radius_m};
     padding: {spacing_xs};
@@ -12,11 +12,11 @@ QMenu#xmenu::item {
     padding: 0px {spacing_l};
     background: transparent;
     border-radius: {radius_s};
-    color: {text_1};
+    color: {text_primary};
 }
 
 QMenu#xmenu::item:selected {
-    background-color: {primary_alpha_1};
+    background-color: {fill_selected};
 
 }
 
@@ -27,7 +27,7 @@ QMenu#xmenu::item:disabled {
 
 QMenu#xmenu::separator {
     height: 1px;
-    background-color: {border};
+    background-color: {border_default};
     margin: {spacing_xs} {spacing_s};
 }
 
@@ -36,3 +36,9 @@ QMenu#xmenu::icon {
     width: 16px;
     height: 16px;
 }
+
+
+/* Per-widget background overrides */
+QMenu#xmenu[bgMode="surface"] { background-color: {bg_surface}; }
+QMenu#xmenu[bgMode="canvas"] { background-color: {bg_canvas}; }
+QMenu#xmenu[bgMode="transparent"] { background-color: transparent; }

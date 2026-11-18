@@ -21,6 +21,7 @@ from xsideui import XDialog
 | `logo` | str / IconName / QIcon | None | 窗口图标；为 None 时不显示标题栏图标，也不设置窗口图标 |
 | `show_close` | bool | True | 是否显示关闭按钮 |
 | `parent` | QWidget | None | 父组件 |
+| `background` | str / None | None | 实例背景覆盖 |
 
 ## 方法
 
@@ -34,6 +35,11 @@ from xsideui import XDialog
 | `hide_minimize_button()` | 隐藏最小化按钮 | self |
 | `hide_maximize_button()` | 隐藏最大化按钮 | self |
 | `hide_theme_button()` | 隐藏主题切换按钮 | self |
+| `resize_content(width, height)` | 按可见内容尺寸调整窗口（自动加阴影边距） | None |
+| `set_content_minimum_size(width, height)` | 按可见内容尺寸设置最小尺寸 | None |
+| `content_size()` | 可见内容区尺寸 | QSize |
+| `content_rect()` | 可见内容区矩形（窗口本地坐标） | QRect |
+| `content_global_rect()` | 可见内容区矩形（全局坐标） | QRect |
 
 ## 示例
 
@@ -123,6 +129,19 @@ if dialog.exec_() == QDialog.Accepted:
 - ✅ 可隐藏标题栏按钮
 - ✅ 兼容 PySide2 和 PySide6
 
+## 尺寸语义
+
+- `SHADOW_MARGIN = 18`，可通过 `XDialog.SHADOW_MARGIN` 读取
+- `resize(w, h)`、`setMinimumSize(w, h)` 都包含阴影边距，可见内容区会比外框小 36px
+- 需要固定**内容尺寸**时，使用 `resize_content(w, h)` / `set_content_minimum_size(w, h)`
+- 贴父窗口、右下角或屏幕边缘定位时，使用 `content_global_rect()` 计算可见边缘
+
+```python
+dialog.resize_content(360, 260)          # 可见内容 360x260
+rect = dialog.content_global_rect()      # 可见区域全局坐标
+dialog.move(rect.x(), rect.y())           # 用外框坐标移动
+```
+
 ## 注意事项
 
 1. **窗口拖拽**：按住标题栏可以拖拽移动窗口
@@ -131,3 +150,23 @@ if dialog.exec_() == QDialog.Accepted:
 4. **阴影优化**：调整窗口大小时会暂时移除阴影效果以提高性能
 5. **关闭按钮**：默认显示关闭按钮，可通过 `show_close=False` 隐藏
 6. **最小化/最大化/主题按钮**：XDialog 默认不显示这些按钮，对应的 `hide_*` 方法仅保留兼容接口
+
+## 背景覆盖
+
+构造函数支持 `background=None`，也可以实例级修改：
+
+```python
+widget.set_background("surface")      # 默认表面
+widget.set_background("canvas")       # 画布
+widget.set_background("transparent")  # 透明，继承父级
+widget.set_background("#RRGGBB")      # 自定义颜色
+widget.set_background(None)           # 恢复默认
+widget.background()                   # 读取当前设置
+```
+
+背景模式会跟随明暗主题切换；自定义颜色只在当前实例生效。
+
+## 主题与图标
+
+标题栏和窗口 logo 在传入 `IconName` / 图标名时会随主题刷新；外部 QIcon 或文件路径保持静态。对话框标题栏透明，继承 `bg.surface`。
+

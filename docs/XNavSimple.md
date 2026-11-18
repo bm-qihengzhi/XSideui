@@ -29,7 +29,7 @@ from xsideui.icon import IconName
 
 ## 宽度
 
-- 默认导轨宽度 48px，可通过 `setFixedWidth()` 调整。
+- 默认导轨宽度 `XNavSimple.DEFAULT_RAIL_WIDTH`（48px），可通过 `setFixedWidth()` 调整，运行时用 `rail_width()` 读取。
 - item 横向填满导轨内容区；hover / selected 绘制为居中的方形 tile：
   `tile = min(item 宽度, max(40, icon_size + 8))`。
 - 调整 `icon_size` 不会把 hover 拉成长条；`set_icon_size(size)` 只在图标放不下时加宽导轨，并保持 tile 为正方形。

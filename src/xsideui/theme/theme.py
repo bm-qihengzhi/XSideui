@@ -13,19 +13,18 @@ This module provides optimized theme management functionality:
 """
 
 import json
+import re
 from pathlib import Path
 from typing import Dict, Optional
-import importlib.resources as _resources
 
+from .. import _resources
 from ..utils.qt_compat import QFont, QObject, QSettings, QThread, Signal, QApplication, QWidget, QLabel, \
     QPropertyAnimation, QEasingCurve, QPainter, QPainterPath, QPolygon, \
     QPoint, Qt, Property, QLinearGradient, QColor, get_font_families
 from .qss_loader import qss_loader
 from .thmem_config import ThemeConfig
-from .theme_types import ThemeColors, ThemeType
-
-# 资源子包名：用 __name__ 推导（zipimport 环境下 __package__ 可能为 None）
-_RESOURCES_PKG = __name__.rsplit('.', 1)[0]
+from .theme_types import ThemeType
+from .palette import build_palettes
 
 
 class ThemeRegistry:
@@ -42,15 +41,15 @@ class ThemeRegistry:
         """加载内置主题"""
         try:
             light_config = json.loads(
-                _resources.read_text(f"{_RESOURCES_PKG}.color_json", 'light.json'))
+                _resources.read_text('theme/color_json/light.json'))
             dark_config = json.loads(
-                _resources.read_text(f"{_RESOURCES_PKG}.color_json", 'dark.json'))
+                _resources.read_text('theme/color_json/dark.json'))
 
             self.register_theme(
                 ThemeConfig(
                     name="light",
                     display_name=light_config.get("display_name", "Light Theme"),
-                    colors=ThemeColors(**light_config["colors"]),
+                    seed=light_config.get("seed", {}),
                     theme_type=ThemeType.LIGHT,
                     fonts=light_config.get("fonts", {}),
                     spacing=light_config.get("spacing", {}),
@@ -61,7 +60,10 @@ class ThemeRegistry:
                     shadow=light_config.get("shadow", {}),
                     radio=light_config.get("radio", {}),
                     checkbox=light_config.get("checkbox", {}),
-                    switch=light_config.get("switch", {})
+                    switch=light_config.get("switch", {}),
+                    palette=light_config.get("palette", {}),
+                    semantic=light_config.get("semantic", {}),
+                    components=light_config.get("components", {})
                 )
             )
 
@@ -69,7 +71,7 @@ class ThemeRegistry:
                 ThemeConfig(
                     name="dark",
                     display_name=dark_config.get("display_name", "Dark Theme"),
-                    colors=ThemeColors(**dark_config["colors"]),
+                    seed=dark_config.get("seed", {}),
                     theme_type=ThemeType.DARK,
                     fonts=dark_config.get("fonts", {}),
                     spacing=dark_config.get("spacing", {}),
@@ -80,7 +82,10 @@ class ThemeRegistry:
                     shadow=dark_config.get("shadow", {}),
                     radio=dark_config.get("radio", {}),
                     checkbox=dark_config.get("checkbox", {}),
-                    switch=dark_config.get("switch", {})
+                    switch=dark_config.get("switch", {}),
+                    palette=dark_config.get("palette", {}),
+                    semantic=dark_config.get("semantic", {}),
+                    components=dark_config.get("components", {})
                 )
             )
         except Exception as e:
@@ -229,7 +234,9 @@ class ThemeTransitioner(QLabel):
         gradient = QLinearGradient(current_x - glow_width, 0, current_x, glow_width)
         # 关键：颜色从 透明 -> 半透明白 -> 透明
         gradient.setColorAt(0, Qt.transparent)
-        gradient.setColorAt(0.5, QColor(255, 255, 255, 60))  # 柔和的亮部
+        glow_color = QColor(theme_manager.color("text.inverse", "#ffffff"))
+        glow_color.setAlpha(60)
+        gradient.setColorAt(0.5, glow_color)
         gradient.setColorAt(1, Qt.transparent)
 
         painter.setBrush(gradient)
@@ -247,39 +254,6 @@ class ThemeTransitioner(QLabel):
         painter.setOpacity(1.0 - (self._progress * 0.5))
         painter.drawPolygon(glow_polygon)
 
-    # def paintEvent(self, event):
-    #     painter = QPainter(self)
-    #     painter.setRenderHints(QPainter.Antialiasing | QPainter.SmoothPixmapTransform)
-    #
-    #     w, h = self.width(), self.height()
-    #     # 简化计算：直接用平移坐标系
-    #     painter.save()
-    #
-    #     # 1. 计算斜线位置
-    #     # 我们不再构建复杂的 5 点多边形，而是直接旋转画布
-    #     # 将原点移到中心并旋转 45 度，这样扫掠就变成了简单的矩形移动
-    #     total_len = (w + h)
-    #     current_x = total_len * self._progress
-    #
-    #     # 创建遮罩区域
-    #     path = QPainterPath()
-    #     # 直接定义一个覆盖右下半部分的巨大矩形
-    #     # 随着 progress 增加，这个矩形向右下移动，露出的旧图越来越少
-    #     path.addRect(current_x, 0, w * 2, h * 2)
-    #
-    #     # 2. 剪裁并绘制
-    #     # 逆向思维：只画“还没被扫过”的部分
-    #     painter.setClipPath(self._create_wipe_path(w, h, current_x))
-    #     painter.drawPixmap(0, 0, self._pixmap)
-    #
-    #     # 3. 扫掠光效（用简单的直线代替复杂的 path）
-    #     painter.setClipping(False)
-    #     pen = QPen(Qt.white, 2)
-    #     painter.setPen(pen)
-    #     painter.setOpacity(0.5 * (1 - self._progress))  # 随进度变淡
-    #     # 只需要画一条从 top_point 到 left_point 的斜线
-    #     painter.drawLine(QPoint(int(current_x), 0), QPoint(0, int(current_x)))
-    #     painter.restore()
 
     def _create_wipe_path(self, w, h, offset):
         # 构建一个简单的三角形/四边形用于裁剪
@@ -460,34 +434,43 @@ class Theme(QObject):
         self._font_cache[cache_key] = font
         return font
 
+    def get_font_px_for_weight(self, pixel_size: int, css_weight: int) -> QFont:
+        """按 CSS 字重构建像素字体，复用已校验的字体族。"""
+        pixel_size = int(pixel_size)
+        css_weight = int(css_weight)
+        cache_key = ("pxw", pixel_size, css_weight)
+        if cache_key in self._font_cache:
+            return self._font_cache[cache_key]
+
+        font = self._build_font_from_css_weight(pixel_size, css_weight)
+        self._font_cache[cache_key] = font
+        return font
+
     def _build_font(self, pixel_size: int, weight_key: str) -> QFont:
         """构建字体（校验字体族、映射权重）"""
         fonts_cfg = self.fonts
 
-        # 获取字体族列表
+        css_weight = int(fonts_cfg.get(weight_key, "400"))
+        return self._build_font_from_css_weight(pixel_size, css_weight)
+
+    def _build_font_from_css_weight(self, pixel_size: int, css_weight: int) -> QFont:
+        """用已验证字体族和 CSS 字重构建 QFont。"""
+        fonts_cfg = self.fonts
         family_str = fonts_cfg.get("family", "")
         if not family_str:
-            # 使用跨平台默认字体
             families = self._get_default_font_families()
         else:
             families = [f.strip().strip('"') for f in family_str.split(',')]
 
-        # 验证字体族是否可用
         available_families = get_font_families()
         valid_families = [f for f in families if f in available_families]
-
-        # 如果没有可用的字体，使用系统默认
         if not valid_families:
             valid_families = ["sans-serif"]
 
-        # 获取权重
-        css_weight = int(fonts_cfg.get(weight_key, "400"))
-        qt_weight = self._css_weight_to_qt_weight(css_weight)
-
-        # 创建字体
+        qt_weight = self._css_weight_to_qt_weight(int(css_weight))
         font = QFont()
-        font.setFamilies(valid_families)  # 使用验证后的字体族
-        font.setPixelSize(pixel_size)
+        font.setFamilies(valid_families)
+        font.setPixelSize(int(pixel_size))
         font.setWeight(qt_weight)
         font.setStyleStrategy(QFont.PreferAntialias)
         return font
@@ -529,11 +512,110 @@ class Theme(QObject):
         return default_families.get(platform, ['sans-serif'])
 
     @property
-    def colors(self) -> ThemeColors:
-        """Get current theme colors
-        获取当前主题颜色
-        """
-        return self._current_theme.colors
+    def seed(self) -> Dict[str, str]:
+        """当前主题的基础 seed 色。"""
+        return getattr(self._current_theme, "seed", {}) or {}
+
+    def color(self, name: str, default: str = None) -> str:
+        """按语义 token 或 seed 名读取颜色。"""
+        return self._current_theme.color(name, default)
+
+    def seed_color(self, name: str, default: str = None) -> str:
+        """按 seed 名读取基础色。"""
+        return self._current_theme.seed_color(name, default)
+
+    @property
+    def palette(self) -> Dict[str, list]:
+        """当前主题的色板。"""
+        return getattr(self._current_theme, "palette", {}) or {}
+
+    @property
+    def semantic(self) -> Dict[str, str]:
+        """当前主题的语义色。"""
+        return getattr(self._current_theme, "semantic", {}) or {}
+
+    @property
+    def components(self) -> Dict[str, dict]:
+        """当前主题的组件 token。"""
+        return getattr(self._current_theme, "components", {}) or {}
+
+    @staticmethod
+    def _token_key(name) -> str:
+        key = str(name).strip().replace(".", "_")
+        key = re.sub(r"(?<=[a-z0-9])([A-Z])", r"_\1", key).lower()
+        return re.sub(r"_+", "_", key)
+
+    def semantic_color(self, name: str, default: str = None) -> str:
+        """按语义名读取颜色，兼容 dot / snake / camelCase。"""
+        semantic = self.semantic
+        if name in semantic:
+            return semantic[name]
+        key = self._token_key(name)
+        for candidate, value in semantic.items():
+            if self._token_key(candidate) == key:
+                return value
+        return default
+
+    @staticmethod
+    def _qcolor_from_text(value) -> QColor:
+        if value is None:
+            return None
+        text = str(value).strip()
+        match = re.match(
+            r"rgba?\(\s*([0-9.]+)\s*,\s*([0-9.]+)\s*,\s*([0-9.]+)"
+            r"(?:\s*,\s*([0-9.]+)\s*)?\)",
+            text,
+            re.IGNORECASE,
+        )
+        if match:
+            r, g, b = (max(0, min(255, int(round(float(match.group(i)))))) for i in (1, 2, 3))
+            alpha = 1.0 if match.group(4) is None else max(0.0, min(1.0, float(match.group(4))))
+            return QColor(r, g, b, int(round(alpha * 255)))
+        color = QColor(text)
+        return color if color.isValid() else None
+
+    def semantic_qcolor(self, name: str, default: str = None) -> QColor:
+        """按语义名返回 QColor，支持 hex / rgb() / rgba()。"""
+        value = self.semantic_color(name, default)
+        color = self._qcolor_from_text(value)
+        if color is None:
+            color = self._qcolor_from_text(default)
+        return color
+
+    def color_qcolor(self, name: str, default: str = None) -> QColor:
+        """按语义 token、seed 名或颜色字符串返回 QColor。"""
+        if not name:
+            return self._qcolor_from_text(default)
+        aliases = {"secondary": "icon.secondary", "tertiary": "icon.tertiary"}
+        mapped = aliases.get(str(name).lower(), name)
+        value = self.semantic_color(mapped)
+        if value is None:
+            value = self.seed.get(mapped)
+        if value is None:
+            value = name
+        color = self._qcolor_from_text(value)
+        if color is None:
+            color = self._qcolor_from_text(default)
+        return color
+
+    def component_token(self, component: str, name: str, default=None):
+        """读取组件 token，例如 component_token("button", "height")。"""
+        tokens = self.components.get(component) or {}
+        if name in tokens:
+            return tokens[name]
+        key = self._token_key(name)
+        for candidate, value in tokens.items():
+            if self._token_key(candidate) == key:
+                return value
+        return default
+
+    def palette_color(self, family: str, step: int, default: str = None) -> str:
+        """读取 1-10 级色板颜色。"""
+        colors = self.palette.get(family) or []
+        index = int(step) - 1
+        if 0 <= index < len(colors):
+            return colors[index]
+        return default
 
     @property
     def is_dark(self) -> bool:
@@ -759,12 +841,101 @@ class Theme(QObject):
             self.theme_changed.emit(self._current_theme.name)
 
     def register_custom_theme(self, theme_config: ThemeConfig):
-        """注册自定义主题
-        
-        Args:
-            theme_config: 主题配置
-        """
-        self._registry.register_theme(theme_config)
+        """注册自定义主题。支持 ThemeConfig 或 seed 字典。"""
+        if isinstance(theme_config, dict):
+            theme_config = self._theme_from_mapping(theme_config)
+        if theme_config is not None:
+            self._registry.register_theme(theme_config)
+
+    def _theme_from_mapping(self, config: Dict) -> Optional[ThemeConfig]:
+        """�� seed/����ɫ���ֵ䴴�� ThemeConfig��"""
+        try:
+            name = str(config.get("name") or "custom")
+            raw_type = config.get("theme_type", "light")
+            theme_type = ThemeType.DARK if str(raw_type).lower() == "dark" else ThemeType.LIGHT
+            base = self._registry.get_theme("dark" if theme_type == ThemeType.DARK else "light")
+            if base is None:
+                return None
+
+            seed = dict(base.seed or {})
+            mapping = {
+                "primary": "primary",
+                "success": "success",
+                "warning": "warning",
+                "error": "danger",
+                "danger": "danger",
+                "info": "info",
+                "link": "link",
+            }
+            input_seed = config.get("seed") or {}
+            for key, target in mapping.items():
+                if input_seed.get(key):
+                    seed[target] = input_seed[key]
+
+            palette = dict(base.palette or {})
+            for family, values in (config.get("palette") or {}).items():
+                if isinstance(values, (list, tuple)) and len(values) >= 10:
+                    palette[family] = list(values[:10])
+
+            generated_seeds = {
+                "primary": seed.get("primary"),
+                "success": seed.get("success"),
+                "warning": seed.get("warning"),
+                "error": seed.get("danger"),
+                "info": seed.get("info") or "#909399",
+            }
+            explicit_palette = config.get("palette") or {}
+            generated = build_palettes(
+                generated_seeds,
+                dark=theme_type == ThemeType.DARK,
+                background="#141414",
+            )
+            for family, values in generated.items():
+                if family not in explicit_palette:
+                    palette[family] = values
+
+            semantic = dict(base.semantic or {})
+            primary_palette = palette.get("primary", [])
+            primary_color = seed.get("primary")
+            if primary_palette:
+                semantic["icon.active"] = primary_color
+                semantic["border.hover"] = primary_palette[6] if theme_type == ThemeType.DARK else primary_palette[4]
+                semantic["border.focus"] = primary_color
+                semantic["fill.selected"] = primary_palette[2] if theme_type == ThemeType.DARK else primary_palette[0]
+                semantic["fill.selected_hover"] = primary_palette[3] if theme_type == ThemeType.DARK else primary_palette[1]
+
+            semantic.update(config.get("semantic") or {})
+
+            components = dict(base.components or {})
+            for component, tokens in (config.get("components") or {}).items():
+                if not isinstance(tokens, dict):
+                    continue
+                merged = dict(components.get(component) or {})
+                merged.update(tokens)
+                components[component] = merged
+
+            return ThemeConfig(
+                name=name,
+                display_name=str(config.get("display_name") or name),
+                seed=seed,
+                theme_type=theme_type,
+                fonts=config.get("fonts") or base.fonts,
+                spacing=config.get("spacing") or base.spacing,
+                height=config.get("height") or base.height,
+                border_radius=config.get("border_radius") or base.border_radius,
+                border_width=config.get("border_width") or base.border_width,
+                opacity=config.get("opacity") or base.opacity,
+                shadow=config.get("shadow") or base.shadow,
+                radio=base.radio,
+                checkbox=base.checkbox,
+                switch=base.switch,
+                palette=palette,
+                semantic=semantic,
+                components=components,
+            )
+        except Exception as exc:
+            print(f"[����] �Զ������ⴴ��ʧ��: {exc}")
+            return None
 
     def unregister_theme(self, theme_name: str):
         """注销主题

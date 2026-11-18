@@ -26,8 +26,6 @@ _ITEM_MIN_HEIGHT = 40
 # hover / selected
 _TILE_RADIUS = 8
 _TILE_MAX = 40
-_HOVER_ALPHA = 0.26
-_SELECTED_ALPHA = 0.12
 _HOVER_DURATION = 120
 _SELECTED_DURATION = 150
 
@@ -182,20 +180,19 @@ class NavItem(QWidget):
         tile_path = QPainterPath()
         tile_path.addRoundedRect(tile_rect, radius, radius)
 
-        colors = theme_manager.colors
         hover = self._hover_progress
         selected = self._select_progress
 
         if selected > 0:
-            painter.fillPath(
-                tile_path,
-                alpha_color(colors.primary, _SELECTED_ALPHA * selected),
-            )
+            selected_color = theme_manager.semantic_qcolor("fill.selected", theme_manager.color("primary"))
+            if selected_color is not None:
+                selected_color.setAlphaF(selected_color.alphaF() * selected)
+                painter.fillPath(tile_path, selected_color)
         if hover > 0:
-            painter.fillPath(
-                tile_path,
-                alpha_color(colors.fill, _HOVER_ALPHA * hover),
-            )
+            hover_color = theme_manager.semantic_qcolor("fill.hover", theme_manager.color("text.primary"))
+            if hover_color is not None:
+                hover_color.setAlphaF(hover_color.alphaF() * hover)
+                painter.fillPath(tile_path, hover_color)
 
         # 左侧选中指示条（始终位于 tile 左侧，宽导轨下也保持一致）
         if selected > 0:
@@ -207,7 +204,7 @@ class NavItem(QWidget):
                 bar_height,
             )
             painter.setPen(Qt.NoPen)
-            painter.setBrush(alpha_color(colors.primary, selected))
+            painter.setBrush(alpha_color(theme_manager.color("primary"), selected))
             painter.drawRoundedRect(bar_rect, 1.5, 1.5)
 
         if not self.icon_name:
@@ -224,7 +221,7 @@ class NavItem(QWidget):
         if not self.isEnabled():
             icon = XIcon.get(
                 name=self.icon_name,
-                color=colors.text_disabled,
+                color="text.disabled",
                 size=render_size,
             ).icon()
             if icon:
@@ -234,12 +231,12 @@ class NavItem(QWidget):
         active = max(hover, selected)
         normal_icon = XIcon.get(
             name=self.icon_name,
-            color=colors.text_1,
+            color="text.primary",
             size=render_size,
         ).icon()
         active_icon = XIcon.get(
             name=self.icon_name,
-            color=colors.primary,
+            color="primary",
             size=render_size,
         ).icon()
 
@@ -299,17 +296,16 @@ class _NavTooltip(QWidget):
         self.apply_theme()
 
     def apply_theme(self):
-        colors = theme_manager.colors
         self._container.setStyleSheet(
             "QFrame#navTooltip {"
-            f" background-color: {colors.bg_0};"
-            f" border: 1px solid {colors.border};"
+            f" background-color: {theme_manager.color('bg.surface')};"
+            f" border: 1px solid {theme_manager.color('border.default')};"
             " border-radius: 6px;"
             "}"
         )
         self._label.setFont(theme_manager.get_font("size_s", "weight_regular"))
         self._label.setStyleSheet(
-            f"QLabel {{ color: {colors.text_1}; background: transparent; }}"
+            f"QLabel {{ color: {theme_manager.color('text.primary')}; background: transparent; }}"
         )
 
     def show_for(self, text: str, anchor_rect: QRect):
@@ -378,6 +374,7 @@ class XNavSimple(QWidget):
     """
 
     changed = Signal(str)
+    DEFAULT_RAIL_WIDTH = _DEFAULT_RAIL_WIDTH
 
     def __init__(self, icon_size=18, parent=None):
         super().__init__(parent)
@@ -387,6 +384,7 @@ class XNavSimple(QWidget):
         self._rail_width = max(_DEFAULT_RAIL_WIDTH, self.icon_size + 12)
         self._pending_tooltip_item = None
         self._tooltip_owner = None
+        self._screen_handle = None
 
         self._init_ui()
 
@@ -428,13 +426,21 @@ class XNavSimple(QWidget):
 
     def showEvent(self, event):
         super().showEvent(event)
-        window = self.window().windowHandle()
-        if window:
+        handle = self.window().windowHandle()
+        if handle is None or handle is self._screen_handle:
+            return
+        old = self._screen_handle
+        if old is not None:
             try:
-                window.screenChanged.disconnect(self._on_screen_changed)
+                old.screenChanged.disconnect(self._on_screen_changed)
             except (TypeError, RuntimeError):
                 pass
-            window.screenChanged.connect(self._on_screen_changed)
+        handle.screenChanged.connect(self._on_screen_changed)
+        self._screen_handle = handle
+
+    def rail_width(self) -> int:
+        """当前导轨宽度（默认 DEFAULT_RAIL_WIDTH）"""
+        return self.width()
 
     def hideEvent(self, event):
         self._hide_tooltip_now()

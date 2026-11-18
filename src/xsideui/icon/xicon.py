@@ -1,8 +1,9 @@
 from typing import Union, Optional, List
-from ..utils.qt_compat import QPixmap, QIcon, QGuiApplication
+from ..utils.qt_compat import QPixmap, QIcon, QGuiApplication, QCursor
 from .icon_name import IconName
 from .xicon_engine import XIconEngine
 from .xicon_theme import xicon_theme_adapter
+from .xicon_theme_engine import XIconThemeEngine
 from ..theme import theme_manager
 from ..xenum import XColor, XSize
 
@@ -26,6 +27,41 @@ def _resolve_name(name: Union[str, IconName, None]) -> Optional[str]:
     return name_str
 
 
+def _target_dpr(target=None):
+    """从控件、窗口或屏幕解析目标 DPR。"""
+    if target is not None:
+        for attr in ("devicePixelRatioF", "devicePixelRatio"):
+            value = getattr(target, attr, None)
+            if value is None:
+                continue
+            try:
+                value = value() if callable(value) else value
+            except TypeError:
+                continue
+            if value and float(value) > 0:
+                return float(value)
+
+        screen = getattr(target, "screen", None)
+        if callable(screen):
+            try:
+                screen = screen()
+            except TypeError:
+                screen = None
+        if screen is not None and screen is not target:
+            value = screen.devicePixelRatio()
+            if value and float(value) > 0:
+                return float(value)
+
+    screen = None
+    try:
+        screen = QGuiApplication.screenAt(QCursor.pos())
+    except Exception:
+        pass
+    if screen is None:
+        screen = QGuiApplication.primaryScreen()
+    return float(screen.devicePixelRatio()) if screen is not None else 1.0
+
+
 class XIcon:
     """轻量级图标管理类
     
@@ -47,14 +83,14 @@ class XIcon:
     """
 
     _default_size = 24
-    _default_color = None
+    _default_color = XColor.TEXT_PRIMARY
     _pool = {}
 
     def __init__(
         self,
         name: Union[str, IconName] = None,
         size: Union[int, XSize] = None,
-        color: Union[str, XColor] = XColor.SECONDARY,
+        color: Union[str, XColor] = XColor.TEXT_PRIMARY,
         theme_aware: bool = True,
         rotation: float = 0,
         flip_h: bool = False,
@@ -81,6 +117,7 @@ class XIcon:
         self._flip_h = flip_h
         self._flip_v = flip_v
         self._qicon = None
+        self._qicon_screen_key = None
 
         if size is not None:
             self.set_size(size)
@@ -101,7 +138,7 @@ class XIcon:
 
 
     @classmethod
-    def get(cls, name: Union[str, IconName], size=24, color=XColor.PRIMARY) -> 'XIcon':
+    def get(cls, name: Union[str, IconName], size=24, color=XColor.TEXT_PRIMARY) -> 'XIcon':
         """
         获取图标实例的快捷方式（带内部缓存）
         """
@@ -174,7 +211,6 @@ class XIcon:
             return
         self._theme_revision = revision
         self._color = self._resolve_color(self._raw_color)
-        self._qicon = None
 
     def _on_theme_changed(self, theme: str):
         """主题切换回调
@@ -186,35 +222,43 @@ class XIcon:
         self._qicon = None
 
     def icon(self, dpr_values: List[float] = None) -> Optional[QIcon]:
-        """转换为QIcon，支持多DPR
-        
-        Qt会根据当前DPR自动选择最合适的尺寸
-        
+        """转换为跟随主题的 live QIcon。
+
+        QIcon 由 XIconThemeEngine 驱动，颜色和 DPR 在绘制时解析，
+        因此主题切换后不需要重新 setIcon。
+
         Args:
-            dpr_values: DPR值列表，默认 [1.0, 1.25, 1.5, 1.75, 2.0]
-            
+            dpr_values: 兼容旧接口，live engine 会按绘制时 DPR 生成。
+
         Returns:
-            包含多个DPR尺寸的QIcon
+            QIcon
         """
         if not self._name:
             return None
 
         self._ensure_theme_current()
         if self._qicon is None:
-            self._qicon = XIconEngine.create_multisize_icon(
-                self._name,
-                self._size,
-                self._color,
-                dpr_values
+            self._qicon = QIcon(
+                XIconThemeEngine(
+                    self._name,
+                    self._size,
+                    self._raw_color,
+                    self._theme_aware,
+                    self._rotation,
+                    self._flip_h,
+                    self._flip_v,
+                )
             )
+            self._qicon_screen_key = None
 
         return self._qicon
 
-    def pixmap(self, dpr: float = None) -> Optional[QPixmap]:
+    def pixmap(self, dpr: float = None, target=None) -> Optional[QPixmap]:
         """转换为指定DPR的QPixmap
         
         Args:
-            dpr: 设备像素比（Device Pixel Ratio），未指定时使用当前主屏 DPR
+            dpr: 设备像素比（Device Pixel Ratio），显式传入时优先使用
+            target: 可选的 QWidget / QWindow / QScreen，用于推断目标屏幕 DPR
             
         Returns:
             指定DPR的QPixmap
@@ -223,8 +267,8 @@ class XIcon:
             return None
 
         if dpr is None:
-            screen = QGuiApplication.primaryScreen()
-            dpr = screen.devicePixelRatio() if screen is not None else 1.0
+            dpr = _target_dpr(target)
+        dpr = max(0.1, float(dpr))
 
         self._ensure_theme_current()
         return XIconEngine.create_pixmap(
@@ -290,14 +334,15 @@ class XIcon:
         """重置为默认状态"""
         self._name = None
         self._size = self._default_size
-        self._color = self._default_color
         self._raw_color = self._default_color
+        self._color = self._resolve_color(self._default_color)
         self._theme_aware = True
-        self._theme_revision = -1
+        self._theme_revision = theme_manager.theme_revision
         self._rotation = 0
         self._flip_h = False
         self._flip_v = False
         self._qicon = None
+        self._qicon_screen_key = None
 
     def name(self) -> Optional[str]:
         """获取图标名称"""
@@ -339,7 +384,7 @@ class XIcon:
 
         self._ensure_theme_current()
         resolved_color = self._resolve_color(color) if color is not None else self._color
-        resolved_color = resolved_color or "#000000"
+        resolved_color = resolved_color or theme_manager.semantic_color("icon.default")
 
         svg_content = XIconEngine.load_svg(self._name)
         if svg_content:

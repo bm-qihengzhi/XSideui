@@ -26,6 +26,7 @@ from xsideui import XSpinBox, XDoubleSpinBox
 | `suffix` | str | "" | 后缀文本 |
 | `size` | XSize | XSize.DEFAULT | 组件尺寸 |
 | `parent` | QWidget | None | 父组件 |
+| `background` | str / None | None | 实例背景覆盖 |
 
 ### XDoubleSpinBox
 
@@ -40,6 +41,7 @@ from xsideui import XSpinBox, XDoubleSpinBox
 | `suffix` | str | "" | 后缀文本 |
 | `size` | XSize | XSize.DEFAULT | 组件尺寸 |
 | `parent` | QWidget | None | 父组件 |
+| `background` | str / None | None | 实例背景覆盖 |
 
 ## 尺寸
 
@@ -186,7 +188,7 @@ layout.addWidget(spin3)
 layout.addWidget(double1)
 layout.addWidget(double2)
 
-window.setLayout(layout)
+window.addLayout(layout)
 window.show()
 
 app.exec_()
@@ -206,3 +208,19 @@ app.exec_()
 - ✅ 节流优化（~60fps）
 - ✅ 禁用状态样式
 - ✅ 支持链式调用
+
+## 背景覆盖
+
+构造函数支持 `background=None`，也可以实例级修改：
+
+```python
+widget.set_background("surface")      # 默认表面
+widget.set_background("canvas")       # 画布
+widget.set_background("transparent")  # 透明，继承父级
+widget.set_background("#RRGGBB")      # 自定义颜色
+widget.set_background(None)           # 恢复默认
+widget.background()                   # 读取当前设置
+```
+
+背景模式会跟随明暗主题切换；自定义颜色只在当前实例生效。
+

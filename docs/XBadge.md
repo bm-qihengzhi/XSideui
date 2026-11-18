@@ -28,16 +28,23 @@ from xsideui import XIconBadge, XTextBadge, XColor
 |-------------|--------------|------------------|----------------|
 | `target`    | QWidget      | -                | 目标组件           |
 | `icon_name` | IconName/str | -                | 图标名            |
-| `color`     | XColor/str   | XColor.DANGER    | 图标颜色           |
+| `color`     | XColor/str   | XColor.PRIMARY   | 图标颜色           |
 | `size`      | int          | 18               | 尺寸（像素）         |
 | `offset`    | QPoint       | QPoint(0, 0)     | 偏移量            |
 | `anchor`    | Anchor       | Anchor.TOP_RIGHT | 锚点,类内部枚举       |
 | `tag`    | str          | default          | 标签（同目标组件多徽章使用） |
 
+### 方法
+
+| 方法 | 说明 | 返回值 |
+|------|------|--------|
+| `set_icon(icon_name)` | 更新图标 | None |
+
 ### 示例
 
 ```python
 XIconBadge(btn, IconName.STAR_FILL, color=XColor.WARNING, size=14, offset=QPoint(-10, 10))
+badge.set_icon(IconName.CHECK_CIRCLE)
 ```
 
 ---
@@ -92,10 +99,14 @@ button = XPushButton("消息")
 layout.addWidget(button)
 
 # 延迟创建徽章
-QTimer.singleShot(0, lambda: XDotBadge(button))
+QTimer.singleShot(0, lambda: XTextBadge(button, "5"))
 ```
 
 ---
+
+## 主题适配
+
+徽章颜色在主题切换后自动重绘；`XIconBadge` 使用图标 token，不保存已解析的固定颜色。
 
 ## 特性
 

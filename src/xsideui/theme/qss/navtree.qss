@@ -1,5 +1,5 @@
 QTreeWidget#xnavtree {
-    background: transparent;
+    background: {bg_canvas};
     border: none;
     outline: none; /* 移除选中时的虚线 */
 }
@@ -19,13 +19,13 @@ QTreeWidget#xnavtree QScrollBar:vertical {
 }
 
 QTreeWidget#xnavtree QScrollBar::handle:vertical {
-    background: {text_1_alpha_2};
+    background: {scrollbar_thumb};
     min-height: 30px;
     border-radius: 3px;
 }
 
 QTreeWidget#xnavtree QScrollBar::handle:vertical:hover {
-    background: {text_1_alpha_3};
+    background: {scrollbar_thumb_hover};
 }
 
 QTreeWidget#xnavtree QScrollBar::handle:vertical:pressed {
@@ -51,13 +51,13 @@ QTreeWidget#xnavtree QScrollBar:horizontal {
 }
 
 QTreeWidget#xnavtree QScrollBar::handle:horizontal {
-    background: {text_1_alpha_2};
+    background: {scrollbar_thumb};
     border-radius: 3px;
     min-width: 30px;
 }
 
 QTreeWidget#xnavtree QScrollBar::handle:horizontal:hover {
-    background: {text_1_alpha_3};
+    background: {scrollbar_thumb_hover};
 }
 
 QTreeWidget#xnavtree QScrollBar::add-line:horizontal,
@@ -70,4 +70,7 @@ QTreeWidget#xnavtree QScrollBar::sub-line:horizontal {
 QTreeWidget#xnavtree QScrollBar::add-page:horizontal,
 QTreeWidget#xnavtree QScrollBar::sub-page:horizontal {
     background: none;
+}
+QWidget#xnavtree-empty {
+    background: transparent;
 }

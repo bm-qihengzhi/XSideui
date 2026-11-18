@@ -1,10 +1,10 @@
 /* XTableWidget 表格组件基础样式 */
 QTableWidget#xtablewidget-default,
 QTableWidget#xtablewidget-striped {
-    background: transparent;
+    background: {bg_surface};
     border: none;
     outline: none;
-    color: {text_1};
+    color: {text_primary};
     font-family: {font_family};
     font-size: {font_size_m};
 }
@@ -13,7 +13,6 @@ QTableWidget#xtablewidget-striped {
 QTableWidget#xtablewidget-default QHeaderView,
 QTableWidget#xtablewidget-striped QHeaderView {
     background: transparent;
-    border-bottom: 1px solid {border};
 }
 
 /* 表头单元格样式 */
@@ -22,7 +21,7 @@ QTableWidget#xtablewidget-striped QHeaderView::section {
     background: transparent;
     padding: {spacing_m};
     border: none;
-    color: {text_1};
+    color: {text_primary};
     font-weight: normal;
     font-family: {font_family};
     font-size: {font_size_m};
@@ -38,27 +37,24 @@ QTableWidget#xtablewidget-striped QHeaderView::section:selected {
 QTableWidget#xtablewidget-default::item,
 QTableWidget#xtablewidget-striped::item {
     padding: {spacing_m};
-    color: {text_1};
+    color: {text_primary};
     border: none;
 }
 
-/* 单元格选中样式 */
+/* 单元格选中样式：底色由 delegate 绘制，QSS 只保留文字色 */
 QTableWidget#xtablewidget-default::item:selected,
 QTableWidget#xtablewidget-striped::item:selected {
-    background: {primary_alpha_1};
-    color: {text_1};
+    background: transparent;
+    color: {text_primary};
 }
 
-/* 默认样式 */
-QTableWidget#xtablewidget-default::item {
-    border-bottom: 1px solid {border};
+/* hover 底色同样由 delegate 绘制，显式透明以屏蔽系统样式 */
+QTableWidget#xtablewidget-default::item:hover,
+QTableWidget#xtablewidget-striped::item:hover {
+    background: transparent;
 }
 
-/* 斑马纹样式 */
-QTableWidget#xtablewidget-striped {
-    alternate-background-color: {fill_alpha_3};
-}
-
+/* 斑马纹样式：条纹由 delegate 绘制，避免逐格拼接 */
 QTableWidget#xtablewidget-striped::item {
     border: none;
 }
@@ -67,3 +63,9 @@ QTableWidget#xtablewidget-striped::item {
 QWidget#table-empty-widget {
     background: transparent;
 }
+
+
+/* Per-widget background overrides */
+QTableWidget#xtablewidget-default, QTableWidget#xtablewidget-striped[bgMode="surface"] { background-color: {bg_surface}; }
+QTableWidget#xtablewidget-default, QTableWidget#xtablewidget-striped[bgMode="canvas"] { background-color: {bg_canvas}; }
+QTableWidget#xtablewidget-default, QTableWidget#xtablewidget-striped[bgMode="transparent"] { background-color: transparent; }

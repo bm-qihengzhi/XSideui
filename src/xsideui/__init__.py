@@ -1,14 +1,18 @@
 
+__version__ = "2.1.3"
+
 from .icon import *
 from .theme import *
 from .widgets import *
 from .xenum import *
 from .i18n import *
+from .utils.list_item import XListItemRole, XListBadge
 
 
 
 
 __all__ = [
+    '__version__',
     'XColor',
     'XSize',
     'XButtonVariant',
@@ -23,6 +27,8 @@ __all__ = [
     'XGroupBox',
     'XListWidget',
     'XListView',
+    'XListItemRole',
+    'XListBadge',
     'XImage',
     'XTextEdit',
     'XCodeBlock',
@@ -67,7 +73,6 @@ __all__ = [
     'theme_manager',
     'ThemeType',
     'ThemeConfig',
-    'ThemeColors',
     'ThemeRegistry',
 
 

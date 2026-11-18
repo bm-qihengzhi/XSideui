@@ -1,9 +1,10 @@
 from ..utils.qt_compat import QWidget, QDialog, QVBoxLayout, QFrame, QGraphicsDropShadowEffect, QSizeGrip, QColor, \
-    QIcon, Qt, QTimer, QEvent, QApplication, QCursor, QPainter
+    QIcon, Qt, QTimer, QEvent, QApplication, QCursor, QPainter, QSize, QRect, mouse_global_pos
 from ..utils.border import XBorderOverlay, theme_radius
 from ..icon import IconName, XIcon
 from ..theme import theme_manager
 from .title_bar import XTitleBar
+from ..utils.background import BackgroundController
 
 
 SHADOW_MARGIN = 18
@@ -20,11 +21,14 @@ class XDialog(QDialog):
     无边框Dialog窗口容器组件
     """
 
+    SHADOW_MARGIN = SHADOW_MARGIN
+
     def __init__(self,
                  parent=None,
                  title: str = "XDialog",
                  logo: str = None,
                  show_close: bool = True,
+                 background=None,
                  ):
         super().__init__(parent=parent)
         """初始化无边框对话框容器。
@@ -48,8 +52,17 @@ class XDialog(QDialog):
         self._is_dragging = False
 
         self._init_widget()
+        self._bg_controller = BackgroundController(self, self.shadow_frame, "QFrame#shadow-frame")
+        self._bg_controller.set(background)
         if logo is not None:
             self.set_logo(logo)
+
+    def set_background(self, value):
+        self._bg_controller.set(value)
+        return self
+
+    def background(self):
+        return self._bg_controller.value()
 
     def _init_widget(self):
         """初始化窗口组件"""
@@ -69,7 +82,9 @@ class XDialog(QDialog):
         self._shadow = QGraphicsDropShadowEffect(self)
         self._shadow.setBlurRadius(12)
         self._shadow.setOffset(0, 4)
-        self._shadow.setColor(QColor(0, 0, 0, 30))
+        shadow_color = QColor(theme_manager.color("shadow.color"))
+        shadow_color.setAlpha(30)
+        self._shadow.setColor(shadow_color)
         self.shadow_frame.setGraphicsEffect(self._shadow)
         self._shadow_restore_timer = QTimer(self)
         self._shadow_restore_timer.setSingleShot(True)
@@ -77,7 +92,7 @@ class XDialog(QDialog):
         self._border_overlay = XBorderOverlay(
             self.shadow_frame,
             radius=theme_radius("l"),
-            color=lambda: theme_manager.colors.border,
+            color=lambda: theme_manager.color("border.default"),
         )
 
         # 内容区域 (业务组件放在这里)
@@ -112,6 +127,34 @@ class XDialog(QDialog):
         """
         self.content_layout.addLayout(layout, 1)
         return self
+
+    def resize_content(self, width: int, height: int) -> None:
+        """按可见内容尺寸调整窗口（自动加上阴影边距）"""
+        margin = self.SHADOW_MARGIN
+        self.resize(int(width) + margin * 2, int(height) + margin * 2)
+
+    def set_content_minimum_size(self, width: int, height: int) -> None:
+        """按可见内容尺寸设置最小窗口尺寸（自动加上阴影边距）"""
+        margin = self.SHADOW_MARGIN
+        self.setMinimumSize(int(width) + margin * 2, int(height) + margin * 2)
+
+    def content_size(self) -> QSize:
+        """可见内容区尺寸（不含阴影边距）"""
+        margin = self.SHADOW_MARGIN
+        return QSize(max(0, self.width() - margin * 2),
+                     max(0, self.height() - margin * 2))
+
+    def content_rect(self) -> QRect:
+        """可见内容区矩形（窗口本地坐标）"""
+        margin = self.SHADOW_MARGIN
+        return QRect(margin, margin,
+                     max(0, self.width() - margin * 2),
+                     max(0, self.height() - margin * 2))
+
+    def content_global_rect(self) -> QRect:
+        """可见内容区矩形（全局坐标，用于贴边/贴父窗口定位）"""
+        return QRect(self.mapToGlobal(self.content_rect().topLeft()),
+                     self.content_size())
 
     def set_title(self, title: str) -> 'XDialog':
         """设置窗口标题
@@ -269,8 +312,10 @@ class XDialog(QDialog):
     def paintEvent(self, event):
         super().paintEvent(event)
         painter = QPainter(self)
+        grip_color = QColor(theme_manager.color("shadow.color"))
+        grip_color.setAlpha(1)
         for grip in getattr(self, "grips", []):
-            painter.fillRect(grip.geometry(), QColor(0, 0, 0, 1))
+            painter.fillRect(grip.geometry(), grip_color)
 
     def resizeEvent(self, event):
         # 在调整大小开始时，暂时禁用阴影效果，减少 CPU 负担
@@ -300,12 +345,12 @@ class XDialog(QDialog):
             if event.type() == QEvent.MouseButtonPress:
                 if event.button() == Qt.LeftButton:
                     self._is_dragging = True
-                    self._drag_position = event.globalPos() - self.frameGeometry().topLeft()
+                    self._drag_position = mouse_global_pos(event) - self.frameGeometry().topLeft()
                     event.accept()
                     return True
             elif event.type() == QEvent.MouseMove:
                 if self._is_dragging and event.buttons() == Qt.LeftButton:
-                    self.move(event.globalPos() - self._drag_position)
+                    self.move(mouse_global_pos(event) - self._drag_position)
                     event.accept()
                     return True
             elif event.type() == QEvent.MouseButtonRelease:

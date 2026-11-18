@@ -40,7 +40,7 @@ class XListWidgetDemo(XWidget):
             "选项 9：QSS样式控制",
         ])
         item = QListWidgetItem('带图标的Item')
-        item.setIcon(XIcon(IconName.SHARE).icon())
+        item.setIcon(XIcon.get(IconName.SHARE).icon())
         default_list.addItem(item)
         content_layout.addWidget(default_list)
 
@@ -49,7 +49,11 @@ class XListWidgetDemo(XWidget):
         content_layout.addWidget(border_check)
 
         content_layout.addWidget(XLabel("空状态示例", style=XLabel.Style.H3))
-        empty_list = XListWidget(empty_text="暂无数据")
+        empty_list = XListWidget(
+            empty_text="暂无数据",
+            empty_subtext="请添加第一条记录",
+            empty_icon=IconName.SEARCH,
+        )
         empty_list.setFixedHeight(160)
         content_layout.addWidget(empty_list)
 

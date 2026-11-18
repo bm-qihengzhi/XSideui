@@ -23,19 +23,18 @@ def _parse_enum_value(value, enum_class):
 def _parse_color(color):
     """解析颜色"""
     if not color:
-        return theme_manager.colors.primary
+        return theme_manager.color("primary")
 
     if isinstance(color, XColor):
         color = color.value
 
-    colors = theme_manager.colors
     color_map = {
-        'primary': colors.primary,
-        'secondary': colors.secondary,
-        'tertiary': colors.tertiary,
-        'success': colors.success,
-        'warning': colors.warning,
-        'danger': colors.danger,
+        'primary': theme_manager.color("primary"),
+        'secondary': theme_manager.semantic_qcolor("text.secondary"),
+        'tertiary': theme_manager.semantic_qcolor("text.tertiary"),
+        'success': theme_manager.color("success"),
+        'warning': theme_manager.color("warning"),
+        'danger': theme_manager.color("danger"),
     }
 
     return color_map.get(str(color).lower(), color)
@@ -154,13 +153,12 @@ class XRadioButton(QRadioButton):
         - 悬停：颜色变亮 10%
         - 选中：使用主题色
         """
-        colors = theme_manager.colors
 
         if not self.isEnabled():
             return {
-                'text': colors.text_disabled,
-                'border': colors.text_disabled,
-                'dot': colors.text_disabled if self.isChecked() else None
+                'text': theme_manager.semantic_qcolor("text.disabled"),
+                'border': theme_manager.semantic_qcolor("text.disabled"),
+                'dot': theme_manager.semantic_qcolor("text.disabled") if self.isChecked() else None
             }
 
         base_color = QColor(self._color)
@@ -181,13 +179,13 @@ class XRadioButton(QRadioButton):
         if self._is_hover:
             return {
                 'text': display_color,
-                'border': display_color,
+                'border': theme_manager.semantic_qcolor("text.primary"),
                 'dot': None
             }
 
         return {
-            'text': colors.text_1,
-            'border': colors.text_1,
+            'text': theme_manager.semantic_qcolor("text.primary"),
+            'border': theme_manager.semantic_qcolor("text.primary"),
             'dot': None
         }
 

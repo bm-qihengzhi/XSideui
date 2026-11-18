@@ -28,7 +28,7 @@ tab_widget.addTab(widget2, "标签页2")
 
 # 带图标的标签页
 from xsideui import IconName, XIcon
-icon = XIcon(IconName.HOUSE, size=16)
+icon = XIcon(IconName.HOUSE, size=16).icon()
 tab_widget.addTab(widget1, icon, "标签页1")
 
 # 获取当前选中的标签索引
@@ -53,3 +53,12 @@ tab_widget.setCurrentIndex(1)
 - **主题适配**：指示器颜色自动使用主题的 primary 颜色
 - **DPR 支持**：自动检测设备像素比，确保在高分屏上清晰显示
 - **智能边距**：指示器左右边距根据标签位置动态调整，首标签边距逐渐增大
+
+## 方法
+
+继承 `QTabWidget` 的 `addTab` / `insertTab` / `removeTab` / `setTabText` / `setCurrentIndex` 等方法。
+
+## 主题与图标
+
+标签图标应传入 `XIcon.icon()` 返回的 QIcon，主题切换时会自动更新；外部普通 QIcon 或文件路径保持静态。
+

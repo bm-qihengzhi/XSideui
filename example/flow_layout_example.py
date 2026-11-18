@@ -36,13 +36,7 @@ class XFlowLayoutDemo(XWidget):
         for i in range(99):
             # 给标签加个背景或边框，视觉上更容易观察“流”的效果
             label = XLabel(f"标签 {i + 1}", style=XLabel.Style.BODY)
-            label.setStyleSheet("""
-                XLabel { 
-                    background-color: #333; 
-                    border-radius: 4px; 
-                    padding: 8px 15px; 
-                }
-            """)
+
             self.flow_layout.addWidget(label)
 
         # 5. 装载路径：FlowLayout -> ContentWidget -> ScrollArea -> XWidget(Main)

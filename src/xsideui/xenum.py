@@ -2,13 +2,17 @@ from enum import Enum
 
 
 class XColor(Enum):
-    """Color enumeration 颜色枚举"""
+    """Color role enumeration."""
     PRIMARY = "primary"
     SUCCESS = "success"
     WARNING = "warning"
     DANGER = "danger"
     TERTIARY = "tertiary"
     SECONDARY = "secondary"
+    TEXT_PRIMARY = "text.primary"
+    TEXT_SECONDARY = "text.secondary"
+    TEXT_TERTIARY = "text.tertiary"
+    TEXT_DISABLED = "text.disabled"
 
 
 

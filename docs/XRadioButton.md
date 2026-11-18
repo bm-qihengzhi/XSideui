@@ -19,7 +19,7 @@ from xsideui import XRadioButton
 | `text` | str | "" | 按钮文本内容 |
 | `checked` | bool | False | 是否选中 |
 | `size` | XSize | XSize.DEFAULT | 按钮尺寸 |
-| `color` | XColor 或 str | None | 按钮颜色 |
+| `color` | XColor 或 str | XColor.PRIMARY | 按钮颜色 |
 | `parent` | QWidget | None | 父组件 |
 
 ## 尺寸

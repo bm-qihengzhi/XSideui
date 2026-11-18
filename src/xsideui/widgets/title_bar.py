@@ -1,6 +1,6 @@
 from typing import Union
 
-from ..utils.qt_compat import QFrame, QHBoxLayout, QLabel, QSizePolicy, QIcon, Signal, QPoint, Qt, QPushButton, QPainter, QColor, QRect, QSize
+from ..utils.qt_compat import QFrame, QHBoxLayout, QLabel, QSizePolicy, QIcon, Signal, QPoint, Qt, QPushButton, QPainter, QColor, QRect, QSize, QT_VERSION
 
 from ..icon import IconName, XIcon
 from ..theme import theme_manager
@@ -28,6 +28,10 @@ class _TitleBarButton(QPushButton):
         self._hover_radius = _resolve_hover_radius() if rounded else 0
         self._native_hover = False
         self.setFixedSize(36, 36)
+        # 标题栏图标按钮不能成为 QDialog 的默认按钮：
+        # 否则窗口里按回车会触发它（默认是关闭按钮 -> 回车直接关窗）
+        self.setAutoDefault(False)
+        self.setFocusPolicy(Qt.NoFocus)
         self.setIconSize(QSize(16, 16))
         self.setCursor(Qt.PointingHandCursor)
         self.setMouseTracking(True)
@@ -51,6 +55,14 @@ class _TitleBarButton(QPushButton):
         self.update()
         super().leaveEvent(event)
 
+    def _icon_color(self) -> str:
+        if not self.isEnabled():
+            return theme_manager.semantic_color("icon.disabled")
+        hovered = self.underMouse() or self._native_hover
+        if self._is_close and (hovered or self.isDown()):
+            return theme_manager.semantic_color("text.inverse")
+        return theme_manager.semantic_color("icon.secondary")
+
     def paintEvent(self, event):
         p = QPainter(self)
         p.setRenderHint(QPainter.Antialiasing, False)
@@ -60,14 +72,13 @@ class _TitleBarButton(QPushButton):
         bg = None
         if self._is_close:
             if self.isDown():
-                bg = QColor("#f1707a")
+                bg = QColor(theme_manager.color("danger")).lighter(110)
             elif hovered:
-                bg = QColor("#e81123")
+                bg = QColor(theme_manager.color("danger"))
         else:
-            if self.isDown():
-                bg = QColor(128, 128, 128, 40)
-            elif hovered:
-                bg = QColor(128, 128, 128, 25)
+            if self.isDown() or hovered:
+                bg = theme_manager.semantic_qcolor("text.primary")
+                bg.setAlphaF(0.08 if self.isDown() else 0.04)
 
         if bg is not None:
             if self._rounded:
@@ -85,11 +96,7 @@ class _TitleBarButton(QPushButton):
             else:
                 p.fillRect(rect, bg)
 
-        if self._is_close and (hovered or self.isDown()):
-            color = "#FFFFFF"
-        else:
-            color = theme_manager.colors.secondary
-
+        color = self._icon_color()
         icon = XIcon.get(name=self._icon_name, size=16, color=color).icon()
         if icon:
             icon_size = self.iconSize()
@@ -138,7 +145,7 @@ class XTitleBar(QFrame):
         self._title = title
         self._show_logo = show_logo
         if show_logo:
-            self._logo = logo or XIcon(name=IconName.XSIDEUI, color=XColor.PRIMARY).icon()
+            self._logo = logo or IconName.XSIDEUI
         else:
             self._logo = None
         self._show_min = show_min
@@ -146,11 +153,12 @@ class XTitleBar(QFrame):
         self._show_dark = show_dark
         self._show_close = show_close
         self._rounded_buttons = rounded_buttons
-        self._screen_connected = False
+        self._connected_handle = None
         self.setMinimumHeight(36)
         
         theme_manager.initialize()
         self._init_ui()
+        theme_manager.theme_changed.connect(self._on_theme_changed)
 
     def _init_ui(self):
         """初始化用户界面"""
@@ -237,12 +245,14 @@ class XTitleBar(QFrame):
 
     def _logo_pixmap(self, icon):
         dpr = self.devicePixelRatioF()
+        logical_size = 18
+        physical = max(1, int(logical_size * dpr + 0.5))
         if isinstance(icon, IconName) or (
             isinstance(icon, str)
             and not icon.startswith(":")
             and not icon.endswith((".png", ".svg", ".jpg", ".jpeg", ".ico", ".bmp"))
         ):
-            return XIcon.get(name=icon, size=18, color=XColor.PRIMARY).pixmap(dpr=dpr)
+            return XIcon.get(name=icon, size=logical_size, color=XColor.PRIMARY).pixmap(dpr=dpr)
 
         if isinstance(icon, QIcon):
             qicon = icon
@@ -251,10 +261,18 @@ class XTitleBar(QFrame):
         else:
             return None
 
-        physical = int(round(18 * dpr))
-        pix = qicon.pixmap(physical, physical)
-        if not pix.isNull():
-            pix.setDevicePixelRatio(dpr)
+        if QT_VERSION == 6:
+            pix = qicon.pixmap(QSize(logical_size, logical_size), dpr)
+        else:
+            pix = qicon.pixmap(physical, physical)
+        if pix.isNull():
+            return None
+        if pix.width() > physical or pix.height() > physical:
+            pix = pix.scaled(physical, physical,
+                             Qt.KeepAspectRatio, Qt.SmoothTransformation)
+        # 用实际像素反推 DPR：125% 下 int(18*1.25+0.5)=23，若按 dpr 设置，
+        # 逻辑尺寸会变成 18.4，超出 18px 的 QLabel 而裁掉右侧圆角。
+        pix.setDevicePixelRatio(max(1.0, pix.width() / float(logical_size)))
         return pix
 
     def set_logo(self, icon: Union[str, IconName, QIcon]):
@@ -288,15 +306,31 @@ class XTitleBar(QFrame):
         super().showEvent(event)
         if hasattr(self, "icon_label"):
             self.icon_label.setVisible(bool(self._logo))
-        if not self._screen_connected:
-            handle = self.window().windowHandle()
+        # 窗口句柄可能变化，按句柄比对重连，避免跨屏后 DPR 变化收不到通知
+        handle = self.window().windowHandle()
+        if handle is not self._connected_handle:
+            if self._connected_handle is not None:
+                try:
+                    self._connected_handle.screenChanged.disconnect(self._on_screen_changed)
+                except (RuntimeError, TypeError):
+                    pass
             if handle is not None:
                 handle.screenChanged.connect(self._on_screen_changed)
-                self._screen_connected = True
+            self._connected_handle = handle
 
     def _on_screen_changed(self, *args):
         if self._logo:
             self.set_logo(self._logo)
+
+    def _on_theme_changed(self, *args):
+        if self._logo:
+            self.set_logo(self._logo)
+        self._sync_theme_button()
+
+    def _sync_theme_button(self):
+        button = getattr(self, "theme_btn", None)
+        if button is not None:
+            button.setButtonIcon(IconName.MOON if theme_manager.is_dark else IconName.SUN)
 
     def set_title(self, title: str):
         """设置标题"""

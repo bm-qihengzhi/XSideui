@@ -63,7 +63,8 @@ class XNavTreeExample(XWidget):
         nav_tree = XNavTree(
             indent=20,
             icon_size=20,
-            text_size=14
+            text_size=14,
+            item_height=40,
         )
         nav_tree.setMinimumWidth(180)
         nav_tree.setMaximumWidth(180)
@@ -97,7 +98,8 @@ class XNavTreeExample(XWidget):
             {
                 'icon': IconName.DASHBOARD,
                 'text': 'Save',
-                'id': 'dashboard'
+                'id': 'dashboard',
+                'badge': '3',
             },
             # 系统设置（包含子菜单）
             {
@@ -107,12 +109,15 @@ class XNavTreeExample(XWidget):
                     {
                         'icon': IconName.USER,
                         'text': '用户管理',
-                        'id': 'user_management'
+                        'id': 'user_management',
+                        'badge': '12',
                     },
                     {
                         'icon': 'lock',
                         'text': '权限管理',
-                        'id': 'permission_management'
+                        'id': 'permission_management',
+                        'status': 'warning',
+                        'tooltip': '权限管理与角色配置',
                     }
                 ]
             },

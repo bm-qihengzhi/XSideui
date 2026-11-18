@@ -5,9 +5,20 @@ QWidget#xdialog {
 }
 
 QFrame#shadow-frame {
-    background-color: {bg_0};
+    background-color: {bg_surface};
     border-radius: {radius_l};
     border: 1px solid transparent;
 }
 
+QDialog#xdialog QFrame#xtitlebar {
+    background: transparent;
+    border: none;
+}
 
+
+
+
+/* Per-widget background overrides */
+QFrame#shadow-frame[bgMode="surface"] { background-color: {bg_surface}; }
+QFrame#shadow-frame[bgMode="canvas"] { background-color: {bg_canvas}; }
+QFrame#shadow-frame[bgMode="transparent"] { background-color: transparent; }

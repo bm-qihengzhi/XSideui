@@ -1,4 +1,4 @@
 /* 侧边导航栏容器 */
-QFrame#container {
-    background: {fill_alpha_3};
+QWidget#xnavsimple QFrame#container {
+    background-color: {bg_canvas};
 }

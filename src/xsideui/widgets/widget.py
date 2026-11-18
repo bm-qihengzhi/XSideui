@@ -9,12 +9,13 @@ from ctypes import byref, c_int, Structure, c_long, c_uint, c_void_p
 
 from ..utils.qt_compat import (
     QWidget, QVBoxLayout, QFrame, QIcon, Qt, QByteArray, QPoint, QRect,
-    QPropertyAnimation, QEasingCurve, QPushButton, QLabel, QApplication,
-    QCursor, QGraphicsOpacityEffect, QTimer, QEvent, QAbstractButton,
+    QPropertyAnimation, QParallelAnimationGroup, QEasingCurve, QPushButton, QLabel,
+    QApplication, QCursor, QGraphicsOpacityEffect, QTimer, QEvent, QAbstractButton,
     QLineEdit, QComboBox, QAbstractSpinBox,
 )
 
 from .title_bar import XTitleBar
+from ..utils.background import BackgroundMixin
 from ..icon import IconName, XIcon
 
 _IS_WINDOWS = sys.platform == "win32"
@@ -32,6 +33,7 @@ SWP_FRAMECHANGED = 0x0020
 DWMWA_TRANSITIONS_FORCEDISABLED = 3
 DWMWA_USE_IMMERSIVE_DARK_MODE = 20
 DWMWA_WINDOW_CORNER_PREFERENCE = 33
+DWMWCP_ROUND = 2
 DWMWA_NCRENDERING_POLICY = 2
 DWMNCRP_USEWINDOWSTYLE = 0
 DWMNCRP_DISABLED = 1
@@ -81,7 +83,7 @@ class NCCALCSIZE_PARAMS(Structure):
     ]
 
 
-class XWidget(QWidget):
+class XWidget(QWidget, BackgroundMixin):
     MINMAXINFO = MINMAXINFO
     MONITORINFO = MONITORINFO
 
@@ -92,7 +94,14 @@ class XWidget(QWidget):
                  show_max: bool = True,
                  show_close: bool = True,
                  show_dark: bool = True,
-                 parent=None
+                 parent=None,
+                 first_show_fade: bool = True,
+                 auto_size_on_first_show: bool = True,
+                 center_on_first_show: bool = True,
+                 show_animation: bool = True,
+                 show_duration: int = 180,
+                 show_offset: int = 8,
+                 content_background=None,
                  ):
         """初始化自定义无边框窗口容器。
 
@@ -104,6 +113,12 @@ class XWidget(QWidget):
                 show_close: 是否显示关闭按钮。
                 show_dark: 是否支持深色模式切换/适配。
                 parent: 父组件。
+                first_show_fade: 首次显示是否播放 150ms 内容淡入。
+                auto_size_on_first_show: 首次显示是否按内容 sizeHint 放大窗口。
+                center_on_first_show: 首次显示是否自动居中。
+                show_animation: 隐藏后再次显示时是否播放淡入 + 上浮动画。
+                show_duration: 唤起动画时长（毫秒）。
+                show_offset: 唤起动画上浮像素。
             """
         super().__init__(parent)
         self.is_max = None
@@ -123,6 +138,16 @@ class XWidget(QWidget):
         self._nc_render_disabled = False
         self.title_bar = None
 
+        self.first_show_fade = bool(first_show_fade)
+        self.auto_size_on_first_show = bool(auto_size_on_first_show)
+        self.center_on_first_show = bool(center_on_first_show)
+        self.show_animation = bool(show_animation)
+        self.show_duration = max(0, int(show_duration))
+        self.show_offset = max(0, int(show_offset))
+        self._show_ani = None
+        self._show_target_pos = None
+        self._was_minimized = False
+
         if _IS_WINDOWS:
             self.setWindowFlags(Qt.Window | Qt.WindowMinMaxButtonsHint)
         else:
@@ -140,6 +165,10 @@ class XWidget(QWidget):
             self.setAttribute(Qt.WA_OpaquePaintEvent, False)
 
         self._setup_base_ui()
+        self.base_container.setObjectName("XWidgetContent")
+        self._init_background(
+            content_background, self.base_container, "QFrame#XWidgetContent"
+        )
 
         if not _IS_WINDOWS and self.title_bar is not None:
             self.title_bar.hide()
@@ -148,15 +177,85 @@ class XWidget(QWidget):
         if _IS_WINDOWS and not self._native_style_applied:
             self._apply_native_style()
             self._native_style_applied = True
-        if self._is_first_show and not self._first_show_prepared:
-            self._prepare_first_show()
+        is_first = self._is_first_show and not self._first_show_prepared
+        if is_first:
+            if not self._first_show_prepared:
+                self._prepare_first_show()
+        elif self.show_animation and not self.isVisible() and not self._was_minimized:
+            self._prepare_show_animation()
+        elif not self.show_animation:
+            self.setWindowOpacity(1.0)
         super().show()
         self.setUpdatesEnabled(True)
+        if _IS_WINDOWS:
+            self._apply_corner_preference()
+            self._schedule_corner_preference()
+        if not is_first and self._show_ani is not None:
+            self._show_ani.start()
+
+    def _prepare_show_animation(self):
+        """隐藏→显示时准备淡入 + 上浮动画"""
+        if self.show_duration <= 0:
+            self.setWindowOpacity(1.0)
+            return
+        self._show_target_pos = QPoint(self.pos())
+        self.setWindowOpacity(0.0)
+        if self.show_offset:
+            self.move(self._show_target_pos.x(),
+                      self._show_target_pos.y() + self.show_offset)
+        group = QParallelAnimationGroup(self)
+        fade = QPropertyAnimation(self, b"windowOpacity", group)
+        fade.setDuration(self.show_duration)
+        fade.setStartValue(0.0)
+        fade.setEndValue(1.0)
+        fade.setEasingCurve(QEasingCurve.OutCubic)
+        group.addAnimation(fade)
+        if self.show_offset:
+            move = QPropertyAnimation(self, b"pos", group)
+            move.setDuration(self.show_duration)
+            move.setStartValue(self.pos())
+            move.setEndValue(self._show_target_pos)
+            move.setEasingCurve(QEasingCurve.OutCubic)
+            group.addAnimation(move)
+        group.finished.connect(self._on_show_animation_finished)
+        self._show_ani = group
+
+    def _on_show_animation_finished(self):
+        self._show_ani = None
+        if self.windowOpacity() < 1.0:
+            self.setWindowOpacity(1.0)
+        if _IS_WINDOWS:
+            self._apply_corner_preference()
+
+    def stop_show_animation(self):
+        """立即结束唤起动画并恢复到目标位置（供外部尺寸动画前调用）"""
+        anim = self._show_ani
+        if anim is not None:
+            anim.stop()
+            self._show_ani = None
+            if self._show_target_pos is not None:
+                self.move(self._show_target_pos)
+        self.setWindowOpacity(1.0)
+        if _IS_WINDOWS:
+            self._apply_corner_preference()
+            self._schedule_corner_preference(50)
+
+    def is_show_animating(self) -> bool:
+        return self._show_ani is not None
+
+    def hideEvent(self, event):
+        anim = self._show_ani
+        if anim is not None:
+            anim.stop()
+            self._show_ani = None
+            if self._show_target_pos is not None:
+                self.move(self._show_target_pos)
+        super().hideEvent(event)
 
     def _prepare_first_show(self):
         self._first_show_prepared = True
         pending = list(self._pending_contents)
-        if pending:
+        if pending and self.auto_size_on_first_show:
             max_width = 0
             max_height = 0
             for content in pending:
@@ -169,9 +268,40 @@ class XWidget(QWidget):
                     max(self.width(), max_width),
                     max(self.height(), max_height),
                 )
-        self.move(self._get_centered_pos())
+        if self.center_on_first_show:
+            self.move(self._get_centered_pos())
         self._mount_pending_contents()
-        self._fade_in_container()
+        if self.first_show_fade:
+            self._fade_in_container()
+
+    def _apply_corner_preference(self):
+        """恢复 Windows 11 DWM 原生圆角偏好。"""
+        if not _IS_WINDOWS:
+            return
+        try:
+            if sys.getwindowsversion().build < 22000:
+                return
+            if self.isMinimized() or self.isMaximized() or self.isFullScreen():
+                return
+            hwnd = self.winId().__int__()
+            if not hwnd:
+                return
+            preference = c_int(DWMWCP_ROUND)
+            windll.dwmapi.DwmSetWindowAttribute(
+                hwnd,
+                DWMWA_WINDOW_CORNER_PREFERENCE,
+                byref(preference),
+                ctypes.sizeof(preference),
+            )
+        except Exception:
+            pass
+
+    def _schedule_corner_preference(self, delay_ms: int = None):
+        if not _IS_WINDOWS:
+            return
+        if delay_ms is None:
+            delay_ms = max(0, self.show_duration) + 50
+        QTimer.singleShot(max(0, int(delay_ms)), self._apply_corner_preference)
 
     def _apply_native_style(self):
         if not _IS_WINDOWS:
@@ -203,13 +333,12 @@ class XWidget(QWidget):
                 hwnd, DWMWA_TRANSITIONS_FORCEDISABLED, byref(c_int(0)), 4
             )
             windll.dwmapi.DwmSetWindowAttribute(
-                hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, byref(c_int(2)), 4
-            )
-            windll.dwmapi.DwmSetWindowAttribute(
                 hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE, byref(c_int(1)), 4
             )
         except Exception:
             pass
+
+        self._apply_corner_preference()
 
         if self._is_first_show:
             try:
@@ -404,11 +533,31 @@ class XWidget(QWidget):
     def changeEvent(self, event):
         if event.type() == QEvent.WindowStateChange:
             self.is_max = self.isMaximized()
+            if self.isMinimized():
+                self._was_minimized = True
+                if self._show_ani is not None:
+                    self._show_ani.stop()
+                    self._show_ani = None
+                    self._show_target_pos = None
+                self.setWindowOpacity(1.0)
+            elif self._was_minimized:
+                self._was_minimized = False
+                self._show_ani = None
+                self._show_target_pos = None
+                self.setWindowOpacity(1.0)
             if self.title_bar:
                 max_button = getattr(self.title_bar, "max_button", None)
                 if max_button is not None:
                     icon = IconName.OFF_SCREEN if self.is_max else IconName.FULL_SCREEN
                     max_button.setButtonIcon(icon)
+            if (
+                _IS_WINDOWS
+                and not self.isMinimized()
+                and not self.isMaximized()
+                and not self.isFullScreen()
+            ):
+                self._apply_corner_preference()
+                self._schedule_corner_preference(50)
         super().changeEvent(event)
 
     def showEvent(self, event):
@@ -417,7 +566,11 @@ class XWidget(QWidget):
                 self._prepare_first_show()
             self._is_first_show = False
             QTimer.singleShot(100, self._restore_nc_rendering)
+        elif self._show_ani is None and not self.isMinimized():
+            self.setWindowOpacity(1.0)
         super().showEvent(event)
+        if _IS_WINDOWS:
+            self._apply_corner_preference()
 
     def _restore_nc_rendering(self):
         if not _IS_WINDOWS or not self._nc_render_disabled:
@@ -445,6 +598,8 @@ class XWidget(QWidget):
 
     def _fade_in_container(self, duration: int = 150):
         """对内容容器做一次短淡入"""
+        if not self.first_show_fade:
+            return
         if self.base_container_layout.count() == 0:
             return
 
@@ -555,6 +710,14 @@ class XWidget(QWidget):
             self.showNormal()
         else:
             self.showMaximized()
+
+    def set_content_background(self, value):
+        """Set the content surface background without affecting the title bar."""
+        return self.set_background(value)
+
+    def content_background(self):
+        """Return the current content background setting."""
+        return self.background()
 
     def addWidget(self, widget: QWidget):
         if not self._content_mounted:

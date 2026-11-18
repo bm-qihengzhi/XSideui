@@ -1,10 +1,10 @@
 /* Push Button QSS 样式文件 */
 
 QPushButton#xpushbutton {
-    background-color: {bg_2};
+    background-color: {bg_surface};
     border: 1px solid transparent;
     border-radius: {radius_m};
-    color: {text_1};
+    color: {text_primary};
     font-family: {font_family};
 }
 
@@ -22,11 +22,10 @@ QPushButton#xpushbutton[button-size="large"] {
 }
 
 QPushButton#xpushbutton[button-size="default"] {
-    padding: 0px {spacing_l};
+    padding: 0px {button_padding_x};
     font-size: {font_size_m};
-    border-radius: {radius_m};
-    min-height:{height_default}
-
+    border-radius: {button_radius};
+    min-height: {button_height};
 }
 
 
@@ -121,18 +120,18 @@ QPushButton#xpushbutton[group-vertical="true"][position="last"] {
 
 
 QPushButton#xpushbutton:hover {
-    background-color: {fill_alpha_3};
+    background-color: {fill_hover};
     border-color: transparent;
 }
 
 QPushButton#xpushbutton:pressed {
-    background-color: {primary_alpha_3};
+    background-color: {fill_pressed};
     border-color: transparent;
 }
 
 
 QPushButton#xpushbutton:disabled {
-    background-color: {bg_2};
+    background-color: {bg_surface};
     border-color: transparent;
     color: {text_disabled};
     opacity: {opacity_disabled};
@@ -141,23 +140,23 @@ QPushButton#xpushbutton:disabled {
 QPushButton#xpushbutton[variant="solid"] {
     background-color: {primary};
     border-color: transparent;
-    color: #f1f1f1;
+    color: {text_inverse};
 }
 
 QPushButton#xpushbutton[variant="solid"]:hover {
-    background-color: {primary_alpha_8};
+    background-color: {primary_hover};
     border-color: transparent;
 }
 
 QPushButton#xpushbutton[variant="solid"]:pressed {
-    background-color: {primary_alpha_8};
+    background-color: {primary_active};
     border-color: transparent;
 }
 
 QPushButton#xpushbutton[variant="solid"]:disabled {
-    background-color: {primary_alpha_3};
+    background-color: {bg_canvas};
     border-color: transparent;
-    color: #f5f5f5;
+    color: {text_disabled};
 }
 
 QPushButton#xpushbutton[variant="outlined"] {
@@ -168,44 +167,44 @@ QPushButton#xpushbutton[variant="outlined"] {
 }
 
 QPushButton#xpushbutton[variant="outlined"]:hover {
-    background-color: {primary_alpha_1};
+    background-color: {fill_selected};
     border-color: transparent;
 }
 
 QPushButton#xpushbutton[variant="outlined"]:pressed {
-    background-color: {primary_alpha_2};
+    background-color: {fill_selected_hover};
     border-color: transparent;
 }
 
 QPushButton#xpushbutton[variant="outlined"]:disabled {
     background-color: transparent;
     border-color: transparent;
-    color: {primary_alpha_3};
+    color: {text_disabled};
 
 }
 
 
 
 QPushButton#xpushbutton[variant="filled"] {
-    background-color: {primary_alpha_1};
+    background-color: {fill_selected};
     border-color: transparent;
     color: {primary};
 }
 
 QPushButton#xpushbutton[variant="filled"]:hover {
-    background-color: {primary_alpha_3};
+    background-color: {primary_bg_hover};
     border-color: transparent;
 }
 
 QPushButton#xpushbutton[variant="filled"]:pressed {
-    background-color: {primary_alpha_3};
+    background-color: {primary_bg_hover};
     border-color: transparent;
 }
 
 QPushButton#xpushbutton[variant="filled"]:disabled {
-    background-color: {primary_alpha_1};
+    background-color: {bg_canvas};
     border-color: transparent;
-    color: {primary_alpha_3};
+    color: {text_disabled};
 }
 
 
@@ -217,15 +216,15 @@ QPushButton#xpushbutton[variant="text"] {
 }
 
 QPushButton#xpushbutton[variant="text"]:hover {
-    background-color: {primary_alpha_1};
+    background-color: {primary_bg};
 }
 
 QPushButton#xpushbutton[variant="text"]:pressed {
-    background-color: {primary_alpha_2};
+    background-color: {primary_bg_hover};
 }
 
 QPushButton#xpushbutton[variant="text"]:disabled {
-    color: {primary_alpha_3};
+    color: {text_disabled};
 }
 
 QPushButton#xpushbutton[variant="link"] {
@@ -236,15 +235,15 @@ QPushButton#xpushbutton[variant="link"] {
 }
 
 QPushButton#xpushbutton[variant="link"]:hover {
-    color: {primary_alpha_5};
+    color: {primary_text_hover};
 }
 
 QPushButton#xpushbutton[variant="link"]:pressed {
-    color: {primary_alpha_5};
+    color: {primary_text_hover};
 }
 
 QPushButton#xpushbutton[variant="link"]:disabled {
-    color: {primary_alpha_3};
+    color: {text_disabled};
 }
 
 QPushButton#xpushbutton[color="success"] {
@@ -257,19 +256,19 @@ QPushButton#xpushbutton[color="success"][variant="solid"] {
 }
 
 QPushButton#xpushbutton[color="success"][variant="solid"]:hover {
-    background-color: {success_alpha_8};
+    background-color: {success_hover};
     border-color: transparent;
 }
 
 QPushButton#xpushbutton[color="success"][variant="solid"]:pressed {
-    background-color: {success_alpha_8};
+    background-color: {success_active};
     border-color: transparent;
 }
 
 QPushButton#xpushbutton[color="success"][variant="solid"]:disabled {
-    background-color: {success_alpha_3};
+    background-color: {bg_canvas};
     border-color: transparent;
-    color: #f5f5f5;
+    color: {text_disabled};
 }
 
 QPushButton#xpushbutton[color="success"][variant="outlined"] {
@@ -278,37 +277,37 @@ QPushButton#xpushbutton[color="success"][variant="outlined"] {
 }
 
 QPushButton#xpushbutton[color="success"][variant="outlined"]:hover {
-    background-color: {success_alpha_1};
+    background-color: {success_bg};
 }
 
 QPushButton#xpushbutton[color="success"][variant="outlined"]:pressed {
-    background-color: {success_alpha_2};
+    background-color: {success_bg_hover};
 }
 
 QPushButton#xpushbutton[color="success"][variant="outlined"]:disabled {
     background-color: transparent;
     border-color: transparent;
-    color:{success_alpha_3};
+    color: {text_disabled};
 }
 
 QPushButton#xpushbutton[color="success"][variant="filled"] {
-    background-color: {success_alpha_1};
+    background-color: {success_bg};
     border-color: transparent;
     color: {success};
 }
 
 QPushButton#xpushbutton[color="success"][variant="filled"]:hover {
-    background-color: {success_alpha_3};
+    background-color: {success_bg_hover};
 }
 
 QPushButton#xpushbutton[color="success"][variant="filled"]:pressed {
-    background-color: {success_alpha_3};
+    background-color: {success_bg_hover};
 }
 
 QPushButton#xpushbutton[color="success"][variant="filled"]:disabled {
-    background-color: {success_alpha_1};
+    background-color: {bg_canvas};
     border-color: transparent;
-    color: {success_alpha_3};
+    color: {text_disabled};
 }
 
 QPushButton#xpushbutton[color="success"][variant="text"] {
@@ -316,15 +315,15 @@ QPushButton#xpushbutton[color="success"][variant="text"] {
 }
 
 QPushButton#xpushbutton[color="success"][variant="text"]:hover {
-    background-color: {success_alpha_1};
+    background-color: {success_bg};
 }
 
 QPushButton#xpushbutton[color="success"][variant="text"]:pressed {
-    background-color: {success_alpha_2};
+    background-color: {success_bg_hover};
 }
 
 QPushButton#xpushbutton[color="success"][variant="text"]:disabled {
-    color: {success_alpha_3};
+    color: {text_disabled};
 }
 
 QPushButton#xpushbutton[color="success"][variant="link"] {
@@ -332,15 +331,15 @@ QPushButton#xpushbutton[color="success"][variant="link"] {
 }
 
 QPushButton#xpushbutton[color="success"][variant="link"]:hover {
-    color: {success_alpha_5};
+    color: {success_text_hover};
 }
 
 QPushButton#xpushbutton[color="success"][variant="link"]:pressed {
-    color: {success_alpha_5};
+    color: {success_text_hover};
 }
 
 QPushButton#xpushbutton[color="success"][variant="link"]:disabled {
-    color: {success_alpha_3};
+    color: {text_disabled};
 }
 
 
@@ -355,19 +354,19 @@ QPushButton#xpushbutton[color="warning"][variant="solid"] {
 }
 
 QPushButton#xpushbutton[color="warning"][variant="solid"]:hover {
-    background-color: {warning_alpha_8};
+    background-color: {warning_hover};
     border-color: transparent;
 }
 
 QPushButton#xpushbutton[color="warning"][variant="solid"]:pressed {
-    background-color: {warning_alpha_8};
+    background-color: {warning_active};
     border-color: transparent;
 }
 
 QPushButton#xpushbutton[color="warning"][variant="solid"]:disabled {
-    background-color: {warning_alpha_3};
+    background-color: {bg_canvas};
     border-color: transparent;
-    color: #f5f5f5;
+    color: {text_disabled};
 }
 
 QPushButton#xpushbutton[color="warning"][variant="outlined"] {
@@ -376,37 +375,37 @@ QPushButton#xpushbutton[color="warning"][variant="outlined"] {
 }
 
 QPushButton#xpushbutton[color="warning"][variant="outlined"]:hover {
-    background-color: {warning_alpha_1};
+    background-color: {warning_bg};
 }
 
 QPushButton#xpushbutton[color="warning"][variant="outlined"]:pressed {
-    background-color: {warning_alpha_2};
+    background-color: {warning_bg_hover};
 }
 
 QPushButton#xpushbutton[color="warning"][variant="outlined"]:disabled {
     background-color: transparent;
     border-color: transparent;
-    color: {warning_alpha_3};
+    color: {text_disabled};
 }
 
 QPushButton#xpushbutton[color="warning"][variant="filled"] {
-    background-color: {warning_alpha_1};
+    background-color: {warning_bg};
     border-color: transparent;
     color: {warning};
 }
 
 QPushButton#xpushbutton[color="warning"][variant="filled"]:hover {
-    background-color: {warning_alpha_3};
+    background-color: {warning_bg_hover};
 }
 
 QPushButton#xpushbutton[color="warning"][variant="filled"]:pressed {
-    background-color: {warning_alpha_3};
+    background-color: {warning_bg_hover};
 }
 
 QPushButton#xpushbutton[color="warning"][variant="filled"]:disabled {
-    background-color: {warning_alpha_1};
+    background-color: {bg_canvas};
     border-color: transparent;
-    color: {warning_alpha_3};
+    color: {text_disabled};
 }
 
 QPushButton#xpushbutton[color="warning"][variant="text"] {
@@ -414,15 +413,15 @@ QPushButton#xpushbutton[color="warning"][variant="text"] {
 }
 
 QPushButton#xpushbutton[color="warning"][variant="text"]:hover {
-    background-color: {warning_alpha_1};
+    background-color: {warning_bg};
 }
 
 QPushButton#xpushbutton[color="warning"][variant="text"]:pressed {
-    background-color: {warning_alpha_2};
+    background-color: {warning_bg_hover};
 }
 
 QPushButton#xpushbutton[color="warning"][variant="text"]:disabled {
-    color: {warning_alpha_3};
+    color: {text_disabled};
 }
 
 QPushButton#xpushbutton[color="warning"][variant="link"] {
@@ -430,15 +429,15 @@ QPushButton#xpushbutton[color="warning"][variant="link"] {
 }
 
 QPushButton#xpushbutton[color="warning"][variant="link"]:hover {
-    color: {warning_alpha_5};
+    color: {warning_text_hover};
 }
 
 QPushButton#xpushbutton[color="warning"][variant="link"]:pressed {
-    color: {warning_alpha_5};
+    color: {warning_text_hover};
 }
 
 QPushButton#xpushbutton[color="warning"][variant="link"]:disabled {
-    color: {warning_alpha_3};
+    color: {text_disabled};
 }
 
 QPushButton#xpushbutton[color="danger"] {
@@ -451,19 +450,19 @@ QPushButton#xpushbutton[color="danger"][variant="solid"] {
 }
 
 QPushButton#xpushbutton[color="danger"][variant="solid"]:hover {
-    background-color: {danger_alpha_8};
+    background-color: {danger_hover};
     border-color: transparent;
 }
 
 QPushButton#xpushbutton[color="danger"][variant="solid"]:pressed {
-    background-color: {danger_alpha_8};
+    background-color: {danger_active};
     border-color: transparent;
 }
 
 QPushButton#xpushbutton[color="danger"][variant="solid"]:disabled {
-    background-color: {danger_alpha_3};
+    background-color: {bg_canvas};
     border-color: transparent;
-    color: #f5f5f5;
+    color: {text_disabled};
 }
 
 QPushButton#xpushbutton[color="danger"][variant="outlined"] {
@@ -472,37 +471,37 @@ QPushButton#xpushbutton[color="danger"][variant="outlined"] {
 }
 
 QPushButton#xpushbutton[color="danger"][variant="outlined"]:hover {
-    background-color: {danger_alpha_1};
+    background-color: {danger_bg};
 }
 
 QPushButton#xpushbutton[color="danger"][variant="outlined"]:pressed {
-    background-color: {danger_alpha_2};
+    background-color: {danger_bg_hover};
 }
 
 QPushButton#xpushbutton[color="danger"][variant="outlined"]:disabled {
     background-color: transparent;
     border-color: transparent;
-    color: {danger_alpha_3};
+    color: {text_disabled};
 }
 
 QPushButton#xpushbutton[color="danger"][variant="filled"] {
-    background-color: {danger_alpha_1};
+    background-color: {danger_bg};
     border-color: transparent;
     color: {danger};
 }
 
 QPushButton#xpushbutton[color="danger"][variant="filled"]:hover {
-    background-color: {danger_alpha_3};
+    background-color: {danger_bg_hover};
 }
 
 QPushButton#xpushbutton[color="danger"][variant="filled"]:pressed {
-    background-color: {danger_alpha_3};
+    background-color: {danger_bg_hover};
 }
 
 QPushButton#xpushbutton[color="danger"][variant="filled"]:disabled {
-    background-color: {danger_alpha_1};
+    background-color: {bg_canvas};
     border-color: transparent;
-    color: {danger_alpha_3};
+    color: {text_disabled};
 }
 
 QPushButton#xpushbutton[color="danger"][variant="text"] {
@@ -510,15 +509,15 @@ QPushButton#xpushbutton[color="danger"][variant="text"] {
 }
 
 QPushButton#xpushbutton[color="danger"][variant="text"]:hover {
-    background-color: {danger_alpha_1};
+    background-color: {danger_bg};
 }
 
 QPushButton#xpushbutton[color="danger"][variant="text"]:pressed {
-    background-color: {danger_alpha_2};
+    background-color: {danger_bg_hover};
 }
 
 QPushButton#xpushbutton[color="danger"][variant="text"]:disabled {
-    color: {danger_alpha_3};
+    color: {text_disabled};
 }
 
 QPushButton#xpushbutton[color="danger"][variant="link"] {
@@ -526,15 +525,15 @@ QPushButton#xpushbutton[color="danger"][variant="link"] {
 }
 
 QPushButton#xpushbutton[color="danger"][variant="link"]:hover {
-    color: {danger_alpha_5};
+    color: {danger_text_hover};
 }
 
 QPushButton#xpushbutton[color="danger"][variant="link"]:pressed {
-    color: {danger_alpha_5};
+    color: {danger_text_hover};
 }
 
 QPushButton#xpushbutton[color="danger"][variant="link"]:disabled {
-    color: {danger_alpha_3};
+    color: {text_disabled};
 }
 
 QPushButton#xpushbutton[color="tertiary"] {
@@ -542,95 +541,95 @@ QPushButton#xpushbutton[color="tertiary"] {
 }
 
 QPushButton#xpushbutton[color="tertiary"][variant="solid"] {
-    background-color: {tertiary};
+    background-color: {text_tertiary};
     border-color: transparent;
 }
 
 QPushButton#xpushbutton[color="tertiary"][variant="solid"]:hover {
-    background-color: {tertiary_alpha_8};
+    background-color: {text_secondary};
     border-color: transparent;
 }
 
 QPushButton#xpushbutton[color="tertiary"][variant="solid"]:pressed {
-    background-color: {tertiary_alpha_8};
+    background-color: {text_secondary};
     border-color: transparent;
 }
 
 QPushButton#xpushbutton[color="tertiary"][variant="solid"]:disabled {
-    background-color: {tertiary_alpha_3};
+    background-color: {bg_canvas};
     border-color: transparent;
-    color: #f5f5f5;
+    color: {text_disabled};
 }
 
 QPushButton#xpushbutton[color="tertiary"][variant="outlined"] {
     border-color: transparent;
-    color: {tertiary};
+    color: {text_tertiary};
 }
 
 QPushButton#xpushbutton[color="tertiary"][variant="outlined"]:hover {
-    background-color: {tertiary_alpha_1};
+    background-color: {fill_hover};
 }
 
 QPushButton#xpushbutton[color="tertiary"][variant="outlined"]:pressed {
-    background-color: {tertiary_alpha_2};
+    background-color: {fill_pressed};
 }
 
 QPushButton#xpushbutton[color="tertiary"][variant="outlined"]:disabled {
     background-color: transparent;
     border-color: transparent;
-    color: {tertiary_alpha_3};
+    color: {text_disabled};
 }
 
 QPushButton#xpushbutton[color="tertiary"][variant="filled"] {
-    background-color: {tertiary_alpha_1};
+    background-color: {bg_canvas};
     border-color: transparent;
-    color: {tertiary};
+    color: {text_tertiary};
 }
 
 QPushButton#xpushbutton[color="tertiary"][variant="filled"]:hover {
-    background-color: {tertiary_alpha_3};
+    background-color: {fill_hover};
 }
 
 QPushButton#xpushbutton[color="tertiary"][variant="filled"]:pressed {
-    background-color: {tertiary_alpha_3};
+    background-color: {fill_pressed};
 }
 
 QPushButton#xpushbutton[color="tertiary"][variant="filled"]:disabled {
-    background-color: {tertiary_alpha_1};
+    background-color: {bg_canvas};
     border-color: transparent;
-    color: {tertiary_alpha_3};
+    color: {text_disabled};
 }
 
 QPushButton#xpushbutton[color="tertiary"][variant="text"] {
-    color: {tertiary};
+    color: {text_tertiary};
 }
 
 QPushButton#xpushbutton[color="tertiary"][variant="text"]:hover {
-    background-color: {tertiary_alpha_1};
+    background-color: {fill_hover};
 }
 
 QPushButton#xpushbutton[color="tertiary"][variant="text"]:pressed {
-    background-color: {tertiary_alpha_2};
+    background-color: {fill_pressed};
 }
 
 QPushButton#xpushbutton[color="tertiary"][variant="text"]:disabled {
-    color: {tertiary_alpha_3};
+    color: {text_disabled};
 }
 
 QPushButton#xpushbutton[color="tertiary"][variant="link"] {
-    color: {tertiary};
+    color: {text_tertiary};
 }
 
 QPushButton#xpushbutton[color="tertiary"][variant="link"]:hover {
-    color: {tertiary_alpha_5};
+    color: {text_primary};
 }
 
 QPushButton#xpushbutton[color="tertiary"][variant="link"]:pressed {
-    color: {tertiary_alpha_5};
+    color: {text_primary};
 }
 
 QPushButton#xpushbutton[color="tertiary"][variant="link"]:disabled {
-    color: {tertiary_alpha_3};
+    color: {text_disabled};
 }
 
 QPushButton#xpushbutton[color="secondary"] {
@@ -638,94 +637,94 @@ QPushButton#xpushbutton[color="secondary"] {
 }
 
 QPushButton#xpushbutton[color="secondary"][variant="solid"] {
-    background-color: {secondary};
+    background-color: {text_secondary};
     border-color: transparent;
 }
 
 QPushButton#xpushbutton[color="secondary"][variant="solid"]:hover {
-    background-color: {secondary_alpha_8};
+    background-color: {text_primary};
     border-color: transparent;
 }
 
 QPushButton#xpushbutton[color="secondary"][variant="solid"]:pressed {
-    background-color: {secondary_alpha_8};
+    background-color: {text_primary};
     border-color: transparent;
 }
 
 QPushButton#xpushbutton[color="secondary"][variant="solid"]:disabled {
-    background-color: {secondary_alpha_3};
+    background-color: {bg_canvas};
     border-color: transparent;
-    color: #f5f5f5;
+    color: {text_disabled};
 }
 
 QPushButton#xpushbutton[color="secondary"][variant="outlined"] {
     border-color: transparent;
-    color: {secondary};
+    color: {text_secondary};
 }
 
 QPushButton#xpushbutton[color="secondary"][variant="outlined"]:hover {
-    background-color: {secondary_alpha_1};
+    background-color: {fill_hover};
 }
 
 QPushButton#xpushbutton[color="secondary"][variant="outlined"]:pressed {
-    background-color: {secondary_alpha_2};
+    background-color: {fill_pressed};
 }
 
 QPushButton#xpushbutton[color="secondary"][variant="outlined"]:disabled {
     background-color: transparent;
     border-color: transparent;
-    color: {secondary_alpha_3};
+    color: {text_disabled};
 }
 
 QPushButton#xpushbutton[color="secondary"][variant="filled"] {
-    background-color: {secondary_alpha_1};
+    background-color: {bg_canvas};
     border-color: transparent;
-    color: {secondary};
+    color: {text_secondary};
 }
 
 QPushButton#xpushbutton[color="secondary"][variant="filled"]:hover {
-    background-color: {secondary_alpha_3};
+    background-color: {fill_hover};
 }
 
 QPushButton#xpushbutton[color="secondary"][variant="filled"]:pressed {
-    background-color: {secondary_alpha_3};
+    background-color: {fill_pressed};
 }
 
 QPushButton#xpushbutton[color="secondary"][variant="filled"]:disabled {
-    background-color: {secondary_alpha_1};
+    background-color: {bg_canvas};
     border-color: transparent;
-    color: {secondary_alpha_3};
+    color: {text_disabled};
 }
 
 QPushButton#xpushbutton[color="secondary"][variant="text"] {
-    color: {secondary};
+    color: {text_secondary};
 }
 
 QPushButton#xpushbutton[color="secondary"][variant="text"]:hover {
-    background-color: {secondary_alpha_1};
+    background-color: {fill_hover};
 }
 
 QPushButton#xpushbutton[color="secondary"][variant="text"]:pressed {
-    background-color: {secondary_alpha_2};
+    background-color: {fill_pressed};
 }
 
 QPushButton#xpushbutton[color="secondary"][variant="text"]:disabled {
-    color: {secondary_alpha_3};
+    color: {text_disabled};
 }
 
 QPushButton#xpushbutton[color="secondary"][variant="link"] {
-    color: {secondary};
+    color: {text_secondary};
 }
 
 QPushButton#xpushbutton[color="secondary"][variant="link"]:hover {
-    color: {secondary_alpha_5};
+    color: {text_primary};
 }
 
 QPushButton#xpushbutton[color="secondary"][variant="link"]:pressed {
-    color: {secondary_alpha_5};
+    color: {text_primary};
 }
 
 QPushButton#xpushbutton[color="secondary"][variant="link"]:disabled {
-    color: {secondary_alpha_3};
+    color: {text_disabled};
 }
 

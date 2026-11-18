@@ -1,7 +1,7 @@
 QGroupBox#xgroupbox {
     font-family: {font_family};
     font-size: {font_size_m};
-    color: {text_1};
+    color: {text_primary};
     background-color: transparent;
     border: 1px solid transparent;
     border-radius: {radius_m};
@@ -11,13 +11,19 @@ QGroupBox#xgroupbox {
 
 QGroupBox#xgroupbox::title {
     subcontrol-origin: margin;
-    subcontrol-position: top conter;
+    subcontrol-position: top center;
     padding: 0 3px;
-    color: {text_0};
+    color: {text_strong};
 }
 
 QGroupBox#xgroupbox:disabled {
-    color: {text_3};
+    color: {text_tertiary};
     border-color: transparent;
-    background-color: {bg_2};
+    background-color: {bg_canvas};
 }
+
+
+/* Per-widget background overrides */
+QGroupBox#xgroupbox[bgMode="surface"] { background-color: {bg_surface}; }
+QGroupBox#xgroupbox[bgMode="canvas"] { background-color: {bg_canvas}; }
+QGroupBox#xgroupbox[bgMode="transparent"] { background-color: transparent; }

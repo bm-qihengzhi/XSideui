@@ -11,5 +11,21 @@
         <source>Cancel</source>
         <translation></translation>
     </message>
+    <message>
+        <source>Save Image</source>
+        <translation></translation>
+    </message>
+    <message>
+        <source>Copy Image</source>
+        <translation></translation>
+    </message>
+    <message>
+        <source>Refresh</source>
+        <translation></translation>
+    </message>
+    <message>
+        <source>Images (*.png *.jpg);;All Files (*)</source>
+        <translation></translation>
+    </message>
 </context>
 </TS>
