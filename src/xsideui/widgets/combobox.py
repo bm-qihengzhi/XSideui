@@ -1,6 +1,6 @@
 from typing import Union
 
-from ..utils.qt_compat import (QComboBox, QCompleter, QListView, QWidget, Qt, QEvent, QIcon, QStyledItemDelegate, QTimer)
+from ..utils.qt_compat import (QComboBox, QCompleter, QListView, QWidget, QApplication, Qt, QEvent, QIcon, QStyledItemDelegate)
 from ..utils.border import XBorderOverlay, input_state_color, theme_radius, SIZE_RADIUS_KEY
 from ..utils.background import BackgroundMixin
 from ..theme import theme_manager
@@ -168,7 +168,26 @@ class XComboBox(QComboBox, BackgroundMixin):
             popup.ensurePolished()
             if popup.graphicsEffect() is not None:
                 popup.setGraphicsEffect(None)
-        super().showPopup()
+        # 临时关闭 Qt 自带的组合框弹出滚动动画（Windows 下 Qt.UI_AnimateCombo
+        # 默认开启，QComboBox::showPopup 会执行 150ms qScrollEffect），
+        # 它和自绘圆角/透明弹层的 6px 偏移叠加会产生闪烁、残影等异常
+        app = QApplication.instance()
+        animate_was_enabled = False
+        if app is not None:
+            try:
+                animate_was_enabled = bool(QApplication.isEffectEnabled(Qt.UI_AnimateCombo))
+                if animate_was_enabled:
+                    QApplication.setEffectEnabled(Qt.UI_AnimateCombo, False)
+            except (AttributeError, TypeError):
+                animate_was_enabled = False
+        try:
+            super().showPopup()
+        finally:
+            if animate_was_enabled:
+                try:
+                    QApplication.setEffectEnabled(Qt.UI_AnimateCombo, True)
+                except (AttributeError, TypeError):
+                    pass
         # 修正某些版本下弹出层宽度不一致的问题
         popup = self.view().parentWidget()
         if popup:
@@ -265,7 +284,7 @@ class XComboBox(QComboBox, BackgroundMixin):
                 self._open_search_popup()
             elif obj is self._completer.popup() and event.type() == QEvent.Show:
                 popup = obj
-                QTimer.singleShot(0, lambda p=popup: p.move(p.x(), p.y() + 6))
+                popup.move(popup.x(), popup.y() + 6)
         return super().eventFilter(obj, event)
 
     def changeEvent(self, event):

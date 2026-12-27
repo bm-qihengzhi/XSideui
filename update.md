@@ -1,3 +1,9 @@
+# 2.1.9
+---
+## XComboBox 弹出动画修正
+- 去掉 Qt 自带的组合框弹出滚动动画：Windows 下 `Qt.UI_AnimateCombo` 默认开启，`QComboBox::showPopup()` 内部会执行 150ms `qScrollEffect`；现在在 `super().showPopup()` 期间临时关闭该效果并在 `finally` 恢复为原状态，避免动画与自绘圆角透明弹层冲突产生闪烁/残影等异常
+- 保留 6px 弹层偏移：普通弹层继续在 `showPopup()` 后下移 6px；搜索补全弹层原来用 `QTimer.singleShot(0)` 延迟一帧再下移，改为在 `QEvent.Show` 中同步下移，消除可见跳动
+
 # 2.1.8
 ---
 ## XNavTree 收起分组修复
