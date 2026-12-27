@@ -35,6 +35,14 @@ theme_manager.set_theme("light", animate=False)
 theme_manager.toggle_theme()
 ```
 
+## 主题切换动画
+
+`set_theme()` / `toggle_theme()` 默认对简单窗口播放对角扫掠动画：遮罩改为不透明双图（旧主题图 + 新主题图），动画期间不再每帧触发底层窗口树重绘。可通过以下属性控制：
+
+- `theme_manager.set_animation_enabled(False)` 或 `theme_manager.animation_enabled = False`：整体关闭动画，直接切换
+- `theme_manager.animation_widget_limit = 200`：可见控件数超过该值时跳过动画（`<= 0` 等价关闭）
+- `theme_manager.animation_max_pixels = 8_000_000`：窗口设备像素面积超过该值时跳过动画（避免 4K / 高缩放整窗 pixmap 开销）
+
 ## 默认颜色
 
 ### 浅色

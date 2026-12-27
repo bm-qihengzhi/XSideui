@@ -160,10 +160,19 @@ class XComboBox(QComboBox, BackgroundMixin):
 
     def showPopup(self):
         """显示下拉列表"""
+        popup = self.view().parentWidget()
+        if popup:
+            # 必须在弹层显示前清除：windows11 style 的 polish 会给下拉容器
+            # 挂 QGraphicsDropShadowEffect（黑色投影，QTBUG-134257），
+            # 显示后再清已经晚了一帧，弹出首帧/窗口动画期间会露出黑色阴影角
+            popup.ensurePolished()
+            if popup.graphicsEffect() is not None:
+                popup.setGraphicsEffect(None)
         super().showPopup()
         # 修正某些版本下弹出层宽度不一致的问题
         popup = self.view().parentWidget()
         if popup:
+            # 兜底：某些版本 polish 延迟到 show 时才发生
             if popup.graphicsEffect() is not None:
                 popup.setGraphicsEffect(None)
             popup.setMinimumWidth(self.width())

@@ -126,7 +126,10 @@ class XSlider(QSlider):
     def _parse_color(self, color):
         if isinstance(color, XColor):
             color = color.value
-        return theme_manager.color_qcolor(color or "primary", theme_manager.color("primary"))
+        result = theme_manager.color_qcolor(color or "primary")
+        if result is None:
+            result = theme_manager.color_qcolor(theme_manager.color("primary"))
+        return result
 
     @Property(float)
     def handle_scale(self):

@@ -1,9 +1,27 @@
 import re
 from dataclasses import dataclass
+from functools import lru_cache
 from typing import Dict
 
 from .theme_types import ThemeType
 from .palette import generate_palette
+
+
+@lru_cache(maxsize=4096)
+def _normalize_token_key(name: str) -> str:
+    """不依赖正则的 token 归一化：''.join 逐字符转换 + 折叠连续下划线。"""
+    key = name.strip().replace(".", "_")
+    out = []
+    prev = ""
+    for ch in key:
+        if ch.isupper() and prev and (prev.islower() or prev.isdigit()):
+            out.append("_")
+        out.append(ch.lower())
+        prev = ch
+    result = "".join(out)
+    while "__" in result:
+        result = result.replace("__", "_")
+    return result
 
 
 @dataclass
@@ -55,25 +73,54 @@ class ThemeConfig:
             self.semantic = {}
         if self.components is None:
             self.components = {}
+        # 归一化查找表（懒构建；ThemeConfig 重建自动失效）
+        self._semantic_norm = None
+        self._seed_norm = None
 
     @staticmethod
     def _token_key(name) -> str:
-        key = str(name).strip().replace(".", "_")
-        key = re.sub(r"(?<=[a-z0-9])([A-Z])", r"_\1", key).lower()
-        return re.sub(r"_+", "_", key)
+        return _normalize_token_key(str(name))
+
+    def _normalized(self, kind: str) -> dict:
+        attr = "_semantic_norm" if kind == "semantic" else "_seed_norm"
+        table = getattr(self, attr, None)
+        if table is None:
+            source = (self.semantic if kind == "semantic" else self.seed) or {}
+            table = {}
+            for candidate, value in source.items():
+                table.setdefault(self._token_key(candidate), value)
+            setattr(self, attr, table)
+        return table
 
     def color(self, name: str, default: str = None) -> str:
         """Resolve a semantic token or a seed color."""
-        name = {"secondary": "text.secondary", "tertiary": "text.tertiary"}.get(
+        mapped = {"secondary": "text.secondary", "tertiary": "text.tertiary"}.get(
             str(name).lower(), name
         )
+        semantic = self.semantic or {}
+        if mapped in semantic:
+            return semantic[mapped]
+        seed = self.seed or {}
+        if mapped in seed:
+            return seed[mapped]
+        key = self._token_key(mapped)
+        sem_table = self._normalized("semantic")
+        if key in sem_table:
+            return sem_table[key]
+        seed_table = self._normalized("seed")
+        if key in seed_table:
+            return seed_table[key]
+        return default
+
+    def semantic_color(self, name: str, default: str = None) -> str:
+        """按语义名读取颜色，兼容 dot / snake / camelCase。"""
+        semantic = self.semantic or {}
+        if name in semantic:
+            return semantic[name]
         key = self._token_key(name)
-        for candidate, value in self.semantic.items():
-            if self._token_key(candidate) == key:
-                return value
-        for candidate, value in self.seed.items():
-            if self._token_key(candidate) == key:
-                return value
+        table = self._normalized("semantic")
+        if key in table:
+            return table[key]
         return default
 
     def seed_color(self, name: str, default: str = None) -> str:

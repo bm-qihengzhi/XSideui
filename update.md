@@ -1,3 +1,38 @@
+# 2.1.8
+---
+## XNavTree 收起分组修复
+- 修复 XNavTree 收起包含当前选中项的分组后被立刻重新展开：`_restore_active_selection()` 现在检查 `_active_item` 的祖先链，若存在已收起的祖先则不调用 `setCurrentItem()`（Qt 会自动展开祖先），改为 `clearSelection()` + `_active_item.setSelected(True)` 仅恢复当前项选中高亮；祖先全展开时保持原有 `setCurrentItem + setSelected` 行为
+- `tools/compat_smoke.py` 新增真实鼠标点击回归：收起箭头/分组文字、选中高亮仅保留当前项、展开后恢复 currentItem 与滚动定位、收起后点击其他导航项正常发出 changed
+
+# 2.1.7
+---
+## 主题切换性能 P2（动画与首帧）
+- ThemeTransitioner 改为不透明双图遮罩（`WA_OpaquePaintEvent`）：切换后捕获新主题外观，动画帧只绘制旧图/新图裁剪，不再每帧触发底层窗口树重绘；528 控件 1300×852@1.5x 窗口动画从 8 帧/最大间隔 88ms 改善到 29 帧/最大间隔 21ms
+- 动画绘制去掉 `SmoothPixmapTransform`（1:1 pixmap 无需重采样），扫掠光带颜色在捕获新图时缓存，不再每帧查色
+- 动画成本判定新增 `animation_enabled` 与 `animation_max_pixels`（默认 800 万设备像素）；新增 `theme_manager.set_animation_enabled(bool)` 开关，`animation_widget_limit` 保留
+- 文档 `docs/Theme.md` 补充主题切换动画配置说明
+
+# 2.1.6
+---
+## 主题切换性能 P1
+- 按钮 QSS 按实际使用的 (variant, color) 组合裁剪（QSSLoader.load_theme_stylesheet 新增 button_combos 参数）：XPushButton 构造 / set_variant / set_color 时向 `theme_manager.register_button_style` 登记，QSS 只保留命中组合的规则；默认只在 solid/primary 的界面下按钮选择器 150 → 45，整份 QSS 528 → 423 选择器。新组合首次显示时由 `flush_button_style_combos()` 在 Show 前同步刷新一次
+- `load_theme_stylesheet` 主题缓存命中时提前返回，跳过每次约 14–20ms 的变量字典重建
+- 评估后否决的两个方案（留档）：按顶层窗口懒应用 QSS 会改变窗口自有 `setStyleSheet` 相对全局规则的优先级并破坏未显示窗口的尺寸计算；合并相同声明规则对 Qt 规则匹配无收益（选择器匹配数不变）
+
+# 2.1.5
+---
+## 主题切换性能 P0
+- `ThemeConfig.color()` 增加精确命中快路径与归一化查找表（`_token_key` 改为非正则实现并 lru_cache）；`Theme.semantic_color` 复用同一套查找表；QColor 文本解析结果缓存。单次 `theme_manager.color()` 约 175µs → 1µs
+- checkbox / radio / switch / slider / progressbar 的 `_parse_color` 改为按需查询单个 token，不再每次构造 6 项颜色映射；200 个 checkbox 切换主题约 100ms+ → 32ms
+- `XBorderOverlay` 收到 StyleChange / Polish 时只重绘，不再对每个控件 `setGeometry + raise_`；`sync()` 先比较几何再移动
+- `set_theme()` 无论是否播放扫掠动画，都先冻结可见顶层窗口更新，`setStyleSheet` 与 `theme_changed` 回调产生的重绘合并为一次；728 控件模拟窗口 `set_theme` 370ms → 179ms，后续重绘 151ms → 67ms
+
+# 2.1.4
+---
+## XComboBox 弹出首帧黑角
+- 修复 XComboBox 在 Windows 11（Qt 6.7+ windows11 style）弹出瞬间露出黑色角：style 的 polish 会给下拉容器 QComboBoxPrivateContainer 挂 QGraphicsDropShadowEffect，此前在 super().showPopup() 返回后才清除，弹出首帧/窗口动画期间已画出阴影；现改为在 showPopup() 显示前 ensurePolished() 并清除，super() 后保留兜底
+- 修复 _resources.py 使用 Python 3.10+ 的 `str | None` 注解导致 Python 3.8 下无法导入 xsideui：改为 typing.Optional
+
 # 2.1.2
 ---
 ## zipimport 环境修复

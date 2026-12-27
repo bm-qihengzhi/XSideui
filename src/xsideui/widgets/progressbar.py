@@ -173,8 +173,14 @@ class XProgressBarBase:
         }
 
     def _parse_color(self, color) -> str:
-        """解析颜色参数，支持枚举和字符串"""
-        return _parse_color_value(color, self._get_color_map())
+        """解析颜色参数，支持枚举和字符串（按需查询单个 token）"""
+        if isinstance(color, XColor):
+            color = color.value
+        if color in ('primary', 'success', 'warning', 'danger'):
+            return theme_manager.color(color)
+        if color in ('tertiary', 'secondary'):
+            return theme_manager.color(f"icon.{color}")
+        return color
 
     def _on_theme_changed(self, theme_name):
         """主题变化时清理缓存并重新显示"""

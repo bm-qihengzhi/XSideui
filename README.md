@@ -2,7 +2,7 @@
 
 <div align="center">
 
-![Version](https://img.shields.io/badge/Version-2.0.0-blue?style=for-the-badge)
+![Version](https://img.shields.io/badge/Version-2.1.8-blue?style=for-the-badge)
 ![Python](https://img.shields.io/badge/Python-3.8+-green?style=for-the-badge)
 ![PySide2](https://img.shields.io/badge/PySide2-5.15+-red?style=for-the-badge)
 ![PySide6](https://img.shields.io/badge/PySide6-6.0+-blue?style=for-the-badge)
@@ -33,7 +33,7 @@ XSideUI 2.0.0 完成了主题系统重构，改用 `seed + palette + semantic + 
 pip install -U xsideui
 ```
 
-2.0 包含破坏性主题 API 变更，旧主题 token 需要迁移到 `seed` / `semantic` / `palette` / `components` 体系。完整更新说明见 [RELEASE_NOTES_2.0.0.md](https://github.com/bmscriptsbox/xsideui/blob/master/RELEASE_NOTES_2.0.0.md)。
+2.0 包含破坏性主题 API 变更，旧主题 token 需要迁移到 `seed` / `semantic` / `palette` / `components` 体系。2.0 迁移说明见 [RELEASE_NOTES_2.0.0.md](https://github.com/bmscriptsbox/xsideui/blob/master/RELEASE_NOTES_2.0.0.md)，最新 2.1.8 更新说明见 [RELEASE_NOTES_2.1.8.md](https://github.com/bmscriptsbox/xsideui/blob/master/RELEASE_NOTES_2.1.8.md)。
 
 ## ✨ 特性
 

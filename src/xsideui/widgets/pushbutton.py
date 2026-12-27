@@ -273,6 +273,7 @@ class XPushButton(QPushButton):
 
         self._variant = variant
         self.setProperty("variant", variant)
+        self._register_style_combo()
         self._update_style()
         self._refresh_icon_style()
         return self
@@ -286,9 +287,25 @@ class XPushButton(QPushButton):
 
         self._color = color
         self.setProperty("color", color)
+        self._register_style_combo()
         self._update_style()
         self._refresh_icon_style()
         return self
+
+    def _register_style_combo(self):
+        """登记实际使用的 (variant, color)，供主题 QSS 只生成必要规则。"""
+        variant = self._variant if self._variant in (
+            "solid", "outlined", "filled", "text", "link"
+        ) else "solid"
+        color = self._color if self._color in (
+            "primary", "success", "warning", "danger", "tertiary", "secondary"
+        ) else "primary"
+        theme_manager.register_button_style(variant, color)
+
+    def showEvent(self, event):
+        # 新组合首次显示前同步刷新一次全局 QSS，保证首帧样式完整
+        theme_manager.flush_button_style_combos()
+        super().showEvent(event)
 
     def set_size(self, size: Union[XSize, str]) -> 'XPushButton':
         """设置按钮尺寸"""

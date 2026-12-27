@@ -21,23 +21,23 @@ def _parse_enum_value(value, enum_class):
 
 
 def _parse_color(color):
-    """解析颜色"""
+    """解析颜色（只按需查询单个 token，避免每次构造完整色彩映射）"""
     if not color:
         return theme_manager.color("primary")
 
     if isinstance(color, XColor):
         color = color.value
 
-    color_map = {
-        'primary': theme_manager.color("primary"),
-        'secondary': theme_manager.semantic_qcolor("text.secondary"),
-        'tertiary': theme_manager.semantic_qcolor("text.tertiary"),
-        'success': theme_manager.color("success"),
-        'warning': theme_manager.color("warning"),
-        'danger': theme_manager.color("danger"),
-    }
-
-    return color_map.get(str(color).lower(), color)
+    key = str(color).lower()
+    if key == 'primary':
+        return theme_manager.color("primary")
+    if key == 'secondary':
+        return theme_manager.semantic_qcolor("text.secondary")
+    if key == 'tertiary':
+        return theme_manager.semantic_qcolor("text.tertiary")
+    if key in ('success', 'warning', 'danger'):
+        return theme_manager.color(key)
+    return color
 
 
 class XRadioButton(QRadioButton):

@@ -14,6 +14,7 @@ This module provides optimized theme management functionality:
 
 import json
 import re
+from functools import lru_cache
 from pathlib import Path
 from typing import Dict, Optional
 
@@ -25,6 +26,25 @@ from .qss_loader import qss_loader
 from .thmem_config import ThemeConfig
 from .theme_types import ThemeType
 from .palette import build_palettes
+
+
+@lru_cache(maxsize=2048)
+def _parse_qcolor_tuple(text: str):
+    """把颜色文本解析为 (r, g, b, a) 并缓存，避免绘制/切换期间反复正则解析。"""
+    match = re.match(
+        r"rgba?\(\s*([0-9.]+)\s*,\s*([0-9.]+)\s*,\s*([0-9.]+)"
+        r"(?:\s*,\s*([0-9.]+)\s*)?\)",
+        text,
+        re.IGNORECASE,
+    )
+    if match:
+        r, g, b = (max(0, min(255, int(round(float(match.group(i)))))) for i in (1, 2, 3))
+        alpha = 1.0 if match.group(4) is None else max(0.0, min(1.0, float(match.group(4))))
+        return (r, g, b, int(round(alpha * 255)))
+    color = QColor(text)
+    if color.isValid():
+        return (color.red(), color.green(), color.blue(), color.alpha())
+    return None
 
 
 class ThemeRegistry:
@@ -147,10 +167,11 @@ class ThemePreloadThread(QThread):
     preload_finished = Signal(str)
     preload_failed = Signal(str, str)
 
-    def __init__(self, theme_name: str, theme_config: ThemeConfig):
+    def __init__(self, theme_name: str, theme_config: ThemeConfig, button_combos=None):
         super().__init__()
         self._theme_name = theme_name
         self._theme_config = theme_config
+        self._button_combos = button_combos
         self._should_stop = False
 
     def stop(self):
@@ -162,7 +183,7 @@ class ThemePreloadThread(QThread):
         """在后台线程中预加载样式"""
         try:
             # 预加载 QSS 文件
-            qss_loader.load_theme_stylesheet(self._theme_config)
+            qss_loader.load_theme_stylesheet(self._theme_config, self._button_combos)
 
             if not self._should_stop:
                 self.preload_finished.emit(self._theme_name)
@@ -178,8 +199,13 @@ class ThemeTransitioner(QLabel):
         super().__init__(target_widget)
         # 1. 捕获旧外观
         self._pixmap = target_widget.grab()
+        self._new_pixmap = None
+        self._glow_color = QColor(theme_manager.color("text.inverse", "#ffffff"))
+        self._glow_color.setAlpha(60)
         self.setGeometry(target_widget.rect())
         self.setAttribute(Qt.WA_TransparentForMouseEvents)
+        # 不透明覆盖层：动画期间不再让 Qt 逐帧重绘底下的整个窗口树
+        self.setAttribute(Qt.WA_OpaquePaintEvent, True)
 
         # 2. 动画属性
         self._progress = 0.0
@@ -194,6 +220,22 @@ class ThemeTransitioner(QLabel):
         self.show()
         if auto_start:
             self.start()
+
+    def capture_new_pixmap(self, target_widget: QWidget):
+        """主题切换完成后捕获新外观，供不透明遮罩做双图扫掠。"""
+        was_visible = self.isVisible()
+        if was_visible:
+            self.hide()
+        try:
+            self._new_pixmap = target_widget.grab()
+            glow = QColor(theme_manager.color("text.inverse", "#ffffff"))
+            glow.setAlpha(60)
+            self._glow_color = glow
+        finally:
+            if was_visible:
+                self.show()
+                self.raise_()
+        self.update()
 
     def start(self):
         if self._started:
@@ -212,45 +254,44 @@ class ThemeTransitioner(QLabel):
 
     def paintEvent(self, event):
         painter = QPainter(self)
-        # 性能提示：对于 Pixmap 绘制，有时关闭 Antialiasing 反而更快，且不影响效果
-        painter.setRenderHints(QPainter.SmoothPixmapTransform)
+        # pixmap 与窗口像素 1:1，无需 SmoothPixmapTransform（避免逐帧重采样）
+        new_pixmap = self._new_pixmap
+        if new_pixmap is None:
+            # 新图尚未捕获（主题切换进行中）：先整窗显示旧图
+            painter.setCompositionMode(QPainter.CompositionMode_Source)
+            painter.drawPixmap(0, 0, self._pixmap)
+            return
+
+        # Source 模式保留半透明窗口圆角/阴影的 alpha 通道
+        painter.setCompositionMode(QPainter.CompositionMode_Source)
+        painter.drawPixmap(0, 0, new_pixmap)
+        painter.setCompositionMode(QPainter.CompositionMode_SourceOver)
 
         w, h = self.width(), self.height()
         total_len = (w + h)
         current_x = total_len * self._progress
 
-        # 1. 依然保持高性能的“硬裁剪”绘制旧图
+        # 1. 在裁剪区域内覆盖旧图（不透明遮罩，底层窗口无需逐帧重绘）
         painter.save()
         painter.setClipPath(self._create_wipe_path(w, h, current_x))
         painter.drawPixmap(0, 0, self._pixmap)
         painter.restore()
 
-        # 2. 【核心优化】绘制柔和的扫掠光带 (视觉欺骗)
-        # 我们在 current_x 的位置画一个宽约 60px 的渐变带
+        # 2. 扫掠光带
         glow_width = 60
-
-        # 渐变方向：垂直于扫掠线 (从左上到右下)
-        # 这里的坐标计算要和你的扫掠线对齐
         gradient = QLinearGradient(current_x - glow_width, 0, current_x, glow_width)
-        # 关键：颜色从 透明 -> 半透明白 -> 透明
         gradient.setColorAt(0, Qt.transparent)
-        glow_color = QColor(theme_manager.color("text.inverse", "#ffffff"))
-        glow_color.setAlpha(60)
-        gradient.setColorAt(0.5, glow_color)
+        gradient.setColorAt(0.5, self._glow_color)
         gradient.setColorAt(1, Qt.transparent)
 
         painter.setBrush(gradient)
         painter.setPen(Qt.NoPen)
-
-        # 构造一个覆盖在切割线上的斜向长条矩形
         glow_polygon = QPolygon([
             QPoint(int(current_x), 0),
             QPoint(int(current_x - glow_width), 0),
             QPoint(0, int(current_x - glow_width)),
             QPoint(0, int(current_x))
         ])
-
-        # 随进度变淡，收尾更自然
         painter.setOpacity(1.0 - (self._progress * 0.5))
         painter.drawPolygon(glow_polygon)
 
@@ -320,7 +361,19 @@ class Theme(QObject):
             self._stylesheet_applied = False  # 标记是否已应用样式表
             self._font_cache = {}  # 字体缓存
             self._theme_revision = 0
+            # 主题切换扫掠动画：可整体关闭 / 限制控件数与窗口设备像素面积
+            self.animation_enabled = True
             self.animation_widget_limit = 200
+            self.animation_max_pixels = 8_000_000
+
+            # 按钮 (variant, color) 使用集合：QSS 只生成实际用到的组合规则
+            self._button_style_combos = {
+                (variant, "primary")
+                for variant in ("solid", "outlined", "filled", "text", "link")
+            }
+            self._button_style_dirty = False
+            self._stylesheet_generated = False
+
 
             # 启动时只加载当前主题的样式（快速启动）
             self._preload_current_theme()
@@ -353,7 +406,9 @@ class Theme(QObject):
     def _preload_current_theme(self):
         """预加载当前主题的样式（启动时调用）"""
         # 预加载 QSS 文件
-        qss_loader.load_theme_stylesheet(self._current_theme)
+        qss_loader.load_theme_stylesheet(
+            self._current_theme, frozenset(self._button_style_combos)
+        )
         self._preloaded_themes.add(self._current_theme.name)
 
         # 尝试应用全局样式表（如果 QApplication 已创建）
@@ -371,7 +426,9 @@ class Theme(QObject):
             if theme.name in self._preloaded_themes:
                 continue
             try:
-                qss_loader.load_theme_stylesheet(theme)
+                qss_loader.load_theme_stylesheet(
+                    theme, frozenset(self._button_style_combos)
+                )
                 self._preloaded_themes.add(theme.name)
             except Exception:
                 pass
@@ -385,7 +442,9 @@ class Theme(QObject):
             return
 
         # 创建新的预加载线程
-        self._preload_thread = ThemePreloadThread(theme_name, theme_config)
+        self._preload_thread = ThemePreloadThread(
+            theme_name, theme_config, frozenset(self._button_style_combos)
+        )
         self._preload_thread.preload_finished.connect(self._on_preload_finished)
         self._preload_thread.preload_failed.connect(self._on_preload_failed)
         self._preload_thread.start()
@@ -541,38 +600,20 @@ class Theme(QObject):
 
     @staticmethod
     def _token_key(name) -> str:
-        key = str(name).strip().replace(".", "_")
-        key = re.sub(r"(?<=[a-z0-9])([A-Z])", r"_\1", key).lower()
-        return re.sub(r"_+", "_", key)
+        return ThemeConfig._token_key(name)
 
     def semantic_color(self, name: str, default: str = None) -> str:
         """按语义名读取颜色，兼容 dot / snake / camelCase。"""
-        semantic = self.semantic
-        if name in semantic:
-            return semantic[name]
-        key = self._token_key(name)
-        for candidate, value in semantic.items():
-            if self._token_key(candidate) == key:
-                return value
-        return default
+        return self._current_theme.semantic_color(name, default)
 
     @staticmethod
     def _qcolor_from_text(value) -> QColor:
         if value is None:
             return None
-        text = str(value).strip()
-        match = re.match(
-            r"rgba?\(\s*([0-9.]+)\s*,\s*([0-9.]+)\s*,\s*([0-9.]+)"
-            r"(?:\s*,\s*([0-9.]+)\s*)?\)",
-            text,
-            re.IGNORECASE,
-        )
-        if match:
-            r, g, b = (max(0, min(255, int(round(float(match.group(i)))))) for i in (1, 2, 3))
-            alpha = 1.0 if match.group(4) is None else max(0.0, min(1.0, float(match.group(4))))
-            return QColor(r, g, b, int(round(alpha * 255)))
-        color = QColor(text)
-        return color if color.isValid() else None
+        parsed = _parse_qcolor_tuple(str(value).strip())
+        if parsed is None:
+            return None
+        return QColor(*parsed)
 
     def semantic_qcolor(self, name: str, default: str = None) -> QColor:
         """按语义名返回 QColor，支持 hex / rgb() / rgba()。"""
@@ -739,11 +780,11 @@ class Theme(QObject):
 
         self._settings.setValue('theme_name', theme_name)
 
-        update_targets = []
-        if transitioner is None:
-            update_targets = self._visible_update_targets()
-            for widget in update_targets:
-                widget.setUpdatesEnabled(False)
+        # 动画与否都先冻结可见顶层窗口的更新：setStyleSheet 与 theme_changed
+        # 回调会产生大量 update()，统一在 finally 里合并为一次重绘
+        update_targets = self._visible_update_targets()
+        for widget in update_targets:
+            widget.setUpdatesEnabled(False)
 
         try:
             self._apply_global_stylesheet()
@@ -755,9 +796,17 @@ class Theme(QObject):
                 widget.update()
 
         if transitioner is not None:
+            # 双图不透明遮罩：先捕获新主题外观，再启动扫掠
+            transitioner.capture_new_pixmap(active_win)
             transitioner.start()
 
+    def set_animation_enabled(self, enabled: bool):
+        """开关主题切换扫掠动画（消费方可按需关闭，等价于直接赋值 animation_enabled）。"""
+        self.animation_enabled = bool(enabled)
+
     def _should_animate(self, active_win: QWidget) -> bool:
+        if not getattr(self, "animation_enabled", True):
+            return False
         limit = getattr(self, "animation_widget_limit", 200)
         if limit <= 0:
             return False
@@ -767,6 +816,11 @@ class Theme(QObject):
                 count += 1
                 if count > limit:
                     return False
+        max_pixels = getattr(self, "animation_max_pixels", 8_000_000)
+        if max_pixels and max_pixels > 0:
+            dpr = active_win.devicePixelRatioF() or 1.0
+            if (active_win.width() * dpr) * (active_win.height() * dpr) > max_pixels:
+                return False
         return True
 
     def _visible_update_targets(self):
@@ -783,14 +837,39 @@ class Theme(QObject):
             targets.append(widget)
         return targets
 
+    def register_button_style(self, variant: str, color: str):
+        """登记 XPushButton 实际使用的 (variant, color) 组合，供 QSS 裁剪规则。"""
+        combo = (str(variant), str(color))
+        if combo in self._button_style_combos:
+            return
+        self._button_style_combos.add(combo)
+        if self._stylesheet_generated:
+            self._button_style_dirty = True
+
+    def flush_button_style_combos(self):
+        """有新的按钮组合登记后，在下一次按钮显示前同步刷新一次样式表。"""
+        if not self._button_style_dirty:
+            return
+        self._button_style_dirty = False
+        if not self._stylesheet_generated:
+            return
+        app = QApplication.instance()
+        if app is None:
+            return
+        self._apply_global_stylesheet()
+
     def _apply_global_stylesheet(self):
         """应用全局样式表
         
         生成并应用全局样式表，实现快速切换
         """
 
-        # 加载 QSS 文件
-        global_stylesheet = qss_loader.load_theme_stylesheet(self._current_theme)
+        # 加载 QSS 文件（按钮规则按实际使用组合裁剪）
+        global_stylesheet = qss_loader.load_theme_stylesheet(
+            self._current_theme, frozenset(self._button_style_combos)
+        )
+        self._stylesheet_generated = True
+        self._button_style_dirty = False
 
         # 应用到整个应用
         QApplication.instance().setStyleSheet(global_stylesheet)

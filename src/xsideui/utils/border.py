@@ -331,21 +331,25 @@ class XBorderOverlay(QWidget):
         parent = self.parentWidget()
         if parent is None:
             return
-        self.setGeometry(parent.rect())
-        self.raise_()
+        target = parent.rect()
+        if self.geometry() != target:
+            self.setGeometry(target)
+            self.raise_()
         self.update()
 
     def eventFilter(self, obj, event):
         if obj is self.parentWidget():
             etype = event.type()
-            if etype in (
-                QEvent.Resize,
-                QEvent.Show,
+            if etype in (QEvent.Resize, QEvent.Show):
+                self.sync()
+            elif etype in (
                 QEvent.StyleChange,
                 QEvent.Polish,
                 QEvent.DynamicPropertyChange,
             ):
-                self.sync()
+                # 样式/主题变化只影响绘制（radius/color 在 paint 时懒读），
+                # 几何不变，避免全量 setGeometry + raise_ 造成切换卡顿
+                self.update()
             elif etype in (
                 QEvent.Enter,
                 QEvent.Leave,

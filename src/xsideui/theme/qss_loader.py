@@ -102,15 +102,42 @@ class QSSLoader:
         return qss
 
     
-    def load_theme_stylesheet(self, theme_config: ThemeConfig) -> str:
+    def load_theme_stylesheet(self, theme_config: ThemeConfig, button_combos=None) -> str:
         """加载主题样式表
         
         Args:
             theme_config: 主题配置
+            button_combos: 可选，实际使用到的 (variant, color) 集合；传入时只保留
+                对应按钮规则，减少 Qt 每次 repolish 的规则匹配量。None 表示完整输出。
             
         Returns:
             完整的主题 QSS 样式字符串
         """
+        # 先查缓存：命中时无需重建整套变量（约 14-20ms）
+        cache_source = repr((
+            theme_config.name,
+            theme_config.seed,
+            theme_config.fonts,
+            theme_config.spacing,
+            theme_config.height,
+            theme_config.border_radius,
+            theme_config.border_width,
+            theme_config.opacity,
+            theme_config.shadow,
+            theme_config.palette,
+            theme_config.semantic,
+            theme_config.components,
+        ))
+        combo_key = ""
+        if button_combos is not None:
+            combo_key = ":" + ",".join(
+                sorted(f"{v}/{c}" for v, c in set(button_combos))
+            )
+        cache_key = f"theme:{theme_config.name}:{hash(cache_source)}{combo_key}"
+        cached = self._cache.get(cache_key)
+        if cached is not None:
+            return cached
+
         # 准备颜色变量
         seed = theme_config.seed or {}
         variables = {
@@ -202,25 +229,6 @@ class QSSLoader:
         if theme_config.shadow:
             variables.update({f"shadow_{k}": v for k, v in theme_config.shadow.items()})
         
-        # 检查缓存（使用完整主题配置生成键，避免主色相同但其他颜色不同的主题串缓存）
-        cache_source = repr((
-            theme_config.name,
-            theme_config.seed,
-            theme_config.fonts,
-            theme_config.spacing,
-            theme_config.height,
-            theme_config.border_radius,
-            theme_config.border_width,
-            theme_config.opacity,
-            theme_config.shadow,
-            theme_config.palette,
-            theme_config.semantic,
-            theme_config.components,
-        ))
-        cache_key = f"theme:{theme_config.name}:{hash(cache_source)}"
-        if cache_key in self._cache:
-            return self._cache[cache_key]
-        
         # 加载所有 QSS 文件
         qss_parts = []
 
@@ -237,6 +245,8 @@ class QSSLoader:
         for filename in qss_files:
             if filename not in ["base.qss", "theme.qss"]:
                 component_qss = self.load(filename, variables)
+                if filename == "pushbutton.qss" and button_combos is not None:
+                    component_qss = self._prune_pushbutton_qss(component_qss, button_combos)
                 qss_parts.append(component_qss)
         
         # 合并并缓存
@@ -244,6 +254,45 @@ class QSSLoader:
         self._cache[cache_key] = result
         
         return result
+
+    _QSS_COMMENT_RE = re.compile(r"/\*.*?\*/", re.S)
+    _PB_ATTR_RE = re.compile(r'\[(color|variant)="([^"]+)"\]')
+
+    @classmethod
+    def _prune_pushbutton_qss(cls, css: str, button_combos) -> str:
+        """按实际使用的 (variant, color) 组合裁剪按钮规则。
+
+        仅移除带未使用 color/variant 属性的规则，无属性规则（尺寸、圆角、
+        拼接位置等）全部保留，输出与完整规则等价。
+        """
+        combos = set(button_combos)
+        variants = {v for v, _ in combos}
+        colors = {c for _, c in combos}
+        text = cls._QSS_COMMENT_RE.sub("", css)
+        out = []
+        for match in re.finditer(r"([^{}]+)\{([^{}]*)\}", text):
+            raw_sel, body = match.group(1), match.group(2)
+            kept = []
+            for sel in raw_sel.split(","):
+                sel = " ".join(sel.split())
+                if not sel:
+                    continue
+                attrs = dict(cls._PB_ATTR_RE.findall(sel))
+                color = attrs.get("color")
+                variant = attrs.get("variant")
+                if color is not None and variant is not None:
+                    if (variant, color) not in combos:
+                        continue
+                elif variant is not None:
+                    if variant not in variants:
+                        continue
+                elif color is not None:
+                    if color not in colors:
+                        continue
+                kept.append(sel)
+            if kept:
+                out.append(",\n".join(kept) + " {" + body + "}")
+        return "\n".join(out)
     
     @staticmethod
     def _normalize_token_name(value) -> str:

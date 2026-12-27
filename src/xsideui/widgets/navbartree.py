@@ -417,6 +417,15 @@ class XNavTree(QTreeWidget):
         """分组节点被点击后，把选中态恢复到当前导航项。"""
         if self._active_item is not None:
             try:
+                parent = self._active_item.parent()
+                while parent is not None:
+                    if not parent.isExpanded():
+                        # 祖先已收起：setCurrentItem 会展开祖先导致分组收不起来，
+                        # 只恢复选中高亮，并清掉被点击分组行的选中态
+                        self.clearSelection()
+                        self._active_item.setSelected(True)
+                        return
+                    parent = parent.parent()
                 self.setCurrentItem(self._active_item)
                 self._active_item.setSelected(True)
                 return

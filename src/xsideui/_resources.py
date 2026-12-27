@@ -13,16 +13,17 @@ zip 内条目多时单次读取要几十毫秒（BmScriptsBox 实测 41 个资�
 import threading
 import zipfile
 from pathlib import Path
+from typing import List, Optional
 
 _PKG_TOP = 'xsideui'
 
-_zip_path: str | None = None
+_zip_path: Optional[str] = None
 _zip_checked = False
-_zip_handle: zipfile.ZipFile | None = None
+_zip_handle: Optional[zipfile.ZipFile] = None
 _zip_lock = threading.Lock()
 
 
-def _detect_zip() -> str | None:
+def _detect_zip() -> Optional[str]:
     """返回 xsideui 所在 zip 的路径；真实目录安装返回 None。"""
     global _zip_path, _zip_checked
     if _zip_checked:
@@ -39,7 +40,7 @@ def _detect_zip() -> str | None:
     return _zip_path
 
 
-def _handle() -> zipfile.ZipFile | None:
+def _handle() -> Optional[zipfile.ZipFile]:
     zip_path = _detect_zip()
     if zip_path is None:
         return None

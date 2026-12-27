@@ -552,6 +552,76 @@ def main():
     except Exception as exc:  # noqa: BLE001
         failures.append(f"2.0 theme contract: {type(exc).__name__}: {exc}")
 
+    # P0 性能优化回归：颜色查找归一化表必须随主题切换正确失效
+    try:
+        theme_manager.set_theme("light", animate=False)
+        light_primary = theme_manager.color("primary")
+        theme_manager.set_theme("dark", animate=False)
+        dark_primary = theme_manager.color("primary")
+        if light_primary == dark_primary:
+            failures.append("color('primary') should change after theme switch")
+        if theme_manager.color("text.primary") != theme_manager.semantic_color("text.primary"):
+            failures.append("color() and semantic_color() should agree on text.primary")
+        if theme_manager.color("text.primary") != theme_manager.semantic.get("text.primary"):
+            failures.append("color('text.primary') mismatch after dark switch")
+        if theme_manager.color("textPrimary") != theme_manager.color("text.primary"):
+            failures.append("color() camelCase normalization broken")
+        if theme_manager.color("secondary") != theme_manager.color("text.secondary"):
+            failures.append("color('secondary') alias broken")
+        theme_manager.set_theme("light", animate=False)
+        if theme_manager.color("primary") != light_primary:
+            failures.append("color cache not invalidated when switching back to light")
+    except Exception as exc:  # noqa: BLE001
+        failures.append(f"theme color lookup: {type(exc).__name__}: {exc}")
+
+    # P1 回归：按钮 QSS 按实际使用组合裁剪
+    try:
+        from xsideui.theme.qss_loader import qss_loader
+
+        theme = theme_manager._current_theme
+        full_qss = qss_loader.load_theme_stylesheet(theme)
+        pruned_qss = qss_loader.load_theme_stylesheet(theme, frozenset({("solid", "primary")}))
+        if 'QPushButton#xpushbutton[color="danger"]' in pruned_qss:
+            failures.append("pruned button QSS should drop unused color rules")
+        if len(pruned_qss) >= len(full_qss):
+            failures.append("pruned button QSS should be smaller than full QSS")
+        all_combos = frozenset(
+            (v, c)
+            for v in ("solid", "outlined", "filled", "text", "link")
+            for c in ("primary", "success", "warning", "danger", "secondary", "tertiary")
+        )
+        full_combo_qss = qss_loader.load_theme_stylesheet(theme, all_combos)
+        if 'QPushButton#xpushbutton[color="danger"][variant="outlined"]' not in full_combo_qss:
+            failures.append("full-combo button QSS should contain all variant/color rules")
+    except Exception as exc:  # noqa: BLE001
+        failures.append(f"button QSS pruning: {type(exc).__name__}: {exc}")
+
+
+    # P2 回归：主题切换动画开关与成本阈值
+    try:
+        anim_host = QWidget()
+        anim_host.resize(300, 200)
+        anim_host.show()
+        app.processEvents()
+        old_enabled = theme_manager.animation_enabled
+        old_pixels = theme_manager.animation_max_pixels
+        theme_manager.set_animation_enabled(False)
+        if theme_manager._should_animate(anim_host):
+            failures.append("animation_enabled=False should disable theme animation")
+        theme_manager.set_animation_enabled(True)
+        if not theme_manager._should_animate(anim_host):
+            failures.append("small window should allow theme animation")
+        theme_manager.animation_max_pixels = 1
+        if theme_manager._should_animate(anim_host):
+            failures.append("animation_max_pixels should cap theme animation")
+        theme_manager.animation_max_pixels = old_pixels
+        theme_manager.set_animation_enabled(old_enabled)
+        anim_host.hide()
+        anim_host.deleteLater()
+        app.processEvents()
+    except Exception as exc:  # noqa: BLE001
+        failures.append(f"theme animation settings: {type(exc).__name__}: {exc}")
+
     # P0-2: Signal(str).emit() 必须带参数
     try:
         info_seed = theme_manager.seed.get("info")
@@ -792,6 +862,75 @@ def main():
                 failures.append("XNavTree.remove_item() 未删除节点")
     except Exception as exc:  # noqa: BLE001
         failures.append(f"XNavTree: {type(exc).__name__}: {exc}")
+
+    # XNavTree: 收起含选中项的分组后不应被 _restore_active_selection 重新展开
+    try:
+        from xsideui import XNavTree
+
+        def _nav_click(tree, item, arrow=False):
+            rect = tree.visualItemRect(item)
+            if arrow:
+                pos = QPointF(rect.right() - 12, rect.center().y())
+            else:
+                pos = QPointF(rect.left() + min(rect.width() * 0.55, rect.width() - 40),
+                              rect.center().y())
+            for etype, buttons in ((QEvent.MouseButtonPress, Qt.LeftButton),
+                                   (QEvent.MouseButtonRelease, Qt.NoButton)):
+                ev = QMouseEvent(etype, pos, pos, Qt.LeftButton, buttons, Qt.NoModifier)
+                app.sendEvent(tree.viewport(), ev)
+            app.processEvents()
+
+        def _nav_make_tree():
+            tree = XNavTree()
+            tree.resize(300, 150)
+            items = [{"id": f"top{i}", "text": f"Top {i}"} for i in range(12)]
+            items.append({
+                "id": "g", "text": "Group",
+                "children": [{"id": "a", "text": "A"}, {"id": "b", "text": "B"}],
+            })
+            items.append({"id": "other", "text": "Other"})
+            tree.add_item_batch(items)
+            tree.show()
+            app.processEvents()
+            tree._activate_item(tree.item_by_id("a"))
+            app.processEvents()
+            return tree
+
+        for mode in ("arrow", "text"):
+            tree = _nav_make_tree()
+            group = tree.item_by_id("g")
+            active = tree.item_by_id("a")
+            changed_ids = []
+            tree.changed.connect(changed_ids.append)
+            _nav_click(tree, group, arrow=(mode == "arrow"))
+            if group.isExpanded():
+                failures.append(f"XNavTree({mode}): 收起分组后不应被重新展开")
+            if not active.isSelected() or group.isSelected():
+                failures.append(f"XNavTree({mode}): 收起后选中高亮应只保留当前导航项")
+            if [i.text(0) for i in tree.selectedItems()] != ["A"]:
+                failures.append(f"XNavTree({mode}): 收起后 selectedItems 应只剩当前导航项")
+            if tree.current_id() != "a" or changed_ids:
+                failures.append(f"XNavTree({mode}): 收起分组不应改变 current_id 或发出 changed")
+            # 再次点击分组文字展开：祖先全展开时 setCurrentItem 恢复并定位到当前项
+            _nav_click(tree, group, arrow=False)
+            if not group.isExpanded() or tree.currentItem() is not active:
+                failures.append(f"XNavTree({mode}): 展开后应恢复 currentItem 到当前导航项")
+            if tree.verticalScrollBar().value() <= 0:
+                failures.append(f"XNavTree({mode}): 展开后应滚动定位到当前导航项")
+            # 收起分组后点击其他可导航项：正常切换并发出 changed
+            _nav_click(tree, group, arrow=True)
+            changed_ids.clear()
+            other = tree.item_by_id("other")
+            _nav_click(tree, other)
+            if tree.current_id() != "other" or changed_ids != ["other"]:
+                failures.append(f"XNavTree({mode}): 收起后点击其他导航项应正常切换")
+            if not other.isSelected() or group.isExpanded():
+                failures.append(f"XNavTree({mode}): 切换后分组应保持收起且新项被选中")
+            tree.close()
+            tree.deleteLater()
+            app.processEvents()
+    except Exception as exc:  # noqa: BLE001
+        failures.append(f"XNavTree collapse: {type(exc).__name__}: {exc}")
 
     try:
         from xsideui import XListItemRole, XListBadge
@@ -1259,11 +1398,30 @@ def main():
             combo.resize(200, 34)
             combo.show()
             app.processEvents()
+            popup = combo.view().window()
+            # 模拟 windows11 style 在 polish 时偷装的 drop shadow，
+            # showPopup 必须在弹层显示前清除，否则弹出首帧会露出黑色阴影角
+            shadow_at_show = []
+            if popup is not None:
+                from xsideui.utils.qt_compat import QGraphicsDropShadowEffect, QObject
+
+                popup.setGraphicsEffect(QGraphicsDropShadowEffect(popup))
+
+                class _ShowShadowProbe(QObject):
+                    def eventFilter(self, obj, ev):
+                        if ev.type() == QEvent.Show:
+                            shadow_at_show.append(obj.graphicsEffect() is not None)
+                        return False
+
+                probe = _ShowShadowProbe()
+                popup.installEventFilter(probe)
             combo.showPopup()
             app.processEvents()
             popup = combo.view().window()
             if popup is not None and popup.graphicsEffect() is not None:
                 failures.append("XComboBox popup should not use a drop shadow effect")
+            if shadow_at_show and any(shadow_at_show):
+                failures.append("XComboBox popup shadow must be cleared before show")
             combo.hidePopup()
             combo.hide()
     except Exception as exc:  # noqa: BLE001
